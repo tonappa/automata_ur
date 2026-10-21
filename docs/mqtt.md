@@ -37,16 +37,17 @@ flowchart LR
 | MQTT topic | ROS topic | Direction | Message |
 |---|---|---|---|
 | `automata/scan3d/start` | `/scan3d/start` | orchestrator → robot | object name, e.g. `object_1` |
-| `vimbax/commands` | `/scan3d/acquire` | robot → camera | `acquire: object_1; camera pose: [x, y, z, qx, qy, qz, qw]; waypoint_5` |
+| `vimbax/commands` | `/scan3d/acquire` | robot → camera | `acquire: object_1; camera pose: [x, y, z, qx, qy, qz, qw]; waypoint_5; exposure_us: 8000` |
 | `vimbax/status` | `/scan3d/status` | camera → robot | JSON `{"state": "...", "object": "object_1", "waypoint": 5, "timestamp": ...}` |
 | `automata/scan3d/done` | `/scan3d/done` | robot → orchestrator | `scan3D object_1`, or `scan3D object_1 ERROR` if the scan stopped |
 
-- **Camera pose**: position (m) and orientation (quaternion x, y, z, w) of the
-  camera TCP `ee_automata_tcp` (lens center) in the `world` frame. The optical
-  axis is the **Y** axis of that frame.
-- **Waypoint number**: 1 at the north pole … N at the south pole, ring by ring,
-  counterclockwise from +X inside a ring, counting only the waypoints of the
-  plan. The robot visits them in the planned order, so the numbers arrive out
+- **Camera pose**: position (m) and orientation (quaternion x, y, z, w) of
+  `ee_optical_frame` (camera optical frame, optical axis **Z**) in the `world`
+  frame, read from the robot when it stops on the waypoint.
+- **Exposure**: `exposure_us`, fixed at 8000 µs for now.
+- **Waypoint number**: 1 at the north pole … N at the south pole, from the top
+  down (ring by ring with the rings layout), counterclockwise from +X at the
+  same height, counting only the waypoints of the plan. The robot visits them in the planned order, so the numbers arrive out
   of order.
 - **Camera states**: `initializing`, `ready`, `measuring`, `measure_complete`,
   `error`. The robot moves on when it receives `measure_complete` with **its**

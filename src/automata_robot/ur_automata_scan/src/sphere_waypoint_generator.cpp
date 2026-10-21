@@ -5,6 +5,7 @@
 #include <vector>
 
 #include <geometry_msgs/msg/pose.hpp>
+#include <yaml-cpp/yaml.h>
 
 // theta = polar angle (0 = north pole, PI = south pole), phi = azimuth.
 static Eigen::Vector3d sphere_point(
@@ -140,6 +141,48 @@ std::vector<geometry_msgs::msg::Pose> generate_waypoints(const ScanConfig & cfg)
   }
 
   return poses;
+}
+
+bool load_waypoints_file(const std::string & path, const Eigen::Vector3d & center, double radius,
+                         std::vector<geometry_msgs::msg::Pose> & upper,
+                         std::vector<geometry_msgs::msg::Pose> & lower,
+                         std::string & error)
+{
+  upper.clear();
+  lower.clear();
+  std::vector<Eigen::Vector3d> directions;
+  try {
+    YAML::Node root = YAML::LoadFile(path);
+    if (!root["points"] || !root["points"].IsSequence() || root["points"].size() == 0) {
+      error = "waypoints file " + path + ": no 'points' list";
+      return false;
+    }
+    for (const YAML::Node & p : root["points"]) {
+      if (!p.IsSequence() || p.size() != 3) {
+        error = "waypoints file " + path + ": every point needs 3 values";
+        return false;
+      }
+      directions.push_back(Eigen::Vector3d(p[0].as<double>(), p[1].as<double>(), p[2].as<double>()));
+    }
+  } catch (const YAML::Exception & e) {
+    error = "waypoints file " + path + ": " + e.what();
+    return false;
+  }
+
+  for (Eigen::Vector3d dir : directions) {
+    if (dir.norm() < 1e-6) {
+      error = "waypoints file " + path + ": zero direction";
+      return false;
+    }
+    dir.normalize();
+    geometry_msgs::msg::Pose pose = make_look_at_pose(center + radius * dir, center);
+    if (dir.z() >= 0.0) {
+      upper.push_back(pose);
+    } else {
+      lower.push_back(pose);
+    }
+  }
+  return true;
 }
 
 void order_by_sectors(const std::vector<geometry_msgs::msg::Pose> & pts,

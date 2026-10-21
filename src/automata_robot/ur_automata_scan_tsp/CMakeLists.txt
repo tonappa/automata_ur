@@ -70,6 +70,7 @@ target_link_libraries(scan_tsp_node
   route_solver
   plan_file
   ${UR_SCAN_WAYPOINTS_LIB}
+  yaml-cpp::yaml-cpp
   nlohmann_json::nlohmann_json
 )
 ament_target_dependencies(scan_tsp_node

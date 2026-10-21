@@ -217,6 +217,7 @@ All `ros2` commands run in the container. A second shell in the same container:
 | execute another plan | `… ur_automata_bringup.launch.py plan_file:=/home/ros/ur/recordings/<plan>.yaml` |
 | compute a new plan (robot does not move) | `… ur_automata_bringup.launch.py mode:=plan plan_file:=/home/ros/ur/recordings/<new>.yaml` |
 | plan in sectors instead of TSP | add `order:=sectors` (also `tsp`, `gtsp`; default `alternate`) |
+| use the blue-noise waypoints instead of the rings | `scan.waypoints_file` in the config, then plan and execute with that same setting: [docs/scan.md](docs/scan.md#waypoint-layouts-rings-or-blue-noise) |
 | only robot + MoveIt, no scan and no HSI | `… ur_automata_bringup.launch.py use_scan:=false use_hsi:=false` |
 | HSI measurement | `mosquitto_pub -t 'automata/hsi/start' -q 1 -m 'object_1'` (robot in `home`) |
 | pause / resume a running scan | `ros2 service call /scan_tsp_node/pause std_srvs/srv/Trigger {}` · `…/start …` |
@@ -235,7 +236,7 @@ is read by every launch file:
 |---|---|
 | `robot:` | controller IP, UR model, calibration file, base pose |
 | `planning:` | MoveIt group, TCP link, home poses, speed of the planning, RViz/scene on or off |
-| `scan:` | sphere center and radius, waypoint grid, IK and planner settings, platform mesh, keep-outs, walls |
+| `scan:` | sphere center and radius, waypoints (rings or blue-noise file), IK and planner settings, platform mesh, keep-outs, walls |
 | `scan3d:` | ROS topics of the photo handshake and of the scan lights, `wait_for_next` |
 | `hsi:` | HSI distance above the object, speed, ROS topics, `wait_for_hsi` |
 
@@ -253,7 +254,7 @@ Details: [docs/configuration.md](docs/configuration.md).
 automata_ur/
 ├── docker/ · docker-compose.yaml · run.sh    Docker image and container
 ├── start_ursim_seccomp.sh                     URSim simulator (host)
-├── recordings/                                saved scan plans (scan_tsp_real.yaml = real robot)
+├── recordings/                                saved scan plans (scan_tsp_real_v3.yaml = real robot, rings)
 ├── docs/                                      detailed documentation
 └── src/
     ├── automata_robot/
@@ -261,7 +262,7 @@ automata_ur/
     │   ├── ur_automata_description/    URDF of the cell, end-effector mesh, camera TCP
     │   ├── ur_automata_moveit_config/  MoveIt configuration (SRDF, TRAC-IK, OMPL, Pilz)
     │   ├── ur_automata_scene/          collision scene: table, platform, object, keep-outs
-    │   ├── ur_automata_scan/           sphere waypoints, IK, sequence planner (library)
+    │   ├── ur_automata_scan/           sphere waypoints (rings, blue-noise file + script), IK, sequence planner (library)
     │   ├── ur_automata_scan_tsp/       scan_tsp_node: plan and execute the scan
     │   └── ur_automata_hsi/            hsi_node: hyperspectral measurement above the object
     └── utils/

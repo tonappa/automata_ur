@@ -36,6 +36,8 @@
 | Symptom | Cause / fix |
 |---|---|
 | `Piano NON riutilizzabile` and the scan node exits | the cell changed since the plan was made (it lists what): fix it or plan again with `mode:=plan` |
+| `waypoint: 91 nel piano, 90 ora` (or `… waypoint in posizione diversa`) | the plan was made with the other waypoint layout: set `scan.waypoints_file` as when it was planned (`""` for the rings, e.g. `scan_tsp_real_v3.yaml`), rebuild `ur_automata_bringup` ([scan.md](scan.md#waypoint-layouts-rings-or-blue-noise)) |
+| `waypoints file ...` and the scan node exits | `scan.waypoints_file` does not exist or is not a `points:` list: path as seen in the container (`/home/ros/ur/...`), run `relaxed_blue_noise.py` again |
 | The scan stays on a waypoint | no `measure_complete` from the camera: is the camera app running and `ready`? Is Mosquitto up? Watch with `mosquitto_sub -t 'vimbax/#' -v` |
 | `Nessuno ascolta su /scan3d/light` and the lights stay off | `ur_io_ros2_manager` is not running, or the topic names in `scan3d.light_topic` and in its `config.yaml` differ |
 | A start message does nothing | a scan is already running (start ignored), or the name is only a number / `true` (the bridge turns it into another type) |
@@ -43,7 +45,7 @@
 | `mode:=plan needs plan_file:=...` | intended: give a new file name so the working plan is not overwritten |
 | `No kinematics solver instantiated for group ur_manipulator` | a hand-written node did not load `kinematics.yaml` under `robot_description_kinematics` |
 | Many waypoints fail IK | `radius` too large or `center` too far from the base |
-| Some waypoints are `OCCLUDED` | a scene object hides the center from that waypoint: expected (see [scan.md](scan.md)) |
+| Some waypoints are `OCCLUDED` / `vista coperta` | a scene object hides the center from that waypoint: expected (see [scan.md](scan.md)). Blue noise: equator points at 0° graze the disk, raise `EQUATOR_ELEVATION_DEG` in the script |
 | Plan fails with `INVALID_MOTION_PLAN` / `Computed path is not valid` | the path grazes a thin obstacle: lower `longest_valid_segment_fraction` in `ompl_planning.yaml` |
 | `Cannot find planning configuration ... kConfigDefault` | the OMPL algorithm is missing from `planner_configs` in `ompl_planning.yaml` |
 | Only a generic FAILURE is reported | the real cause is in the move_group log: `ls -t ~/.ros/log/move_group_*.log \| head -1` in the container |

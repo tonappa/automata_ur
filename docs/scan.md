@@ -4,6 +4,7 @@
 
 - [How a scan is built](#how-a-scan-is-built)
 - [Plan and execute](#plan-and-execute)
+- [Waypoint layouts: rings or blue noise](#waypoint-layouts-rings-or-blue-noise)
 - [Scan parameters](#scan-parameters-scan)
 - [Line of sight and arm occlusion](#line-of-sight-and-arm-occlusion)
 - [Sectors and arm swings](#sectors-and-arm-swings)
@@ -26,8 +27,10 @@ flowchart LR
     G --> H["Execute:<br/>check + move + photos"]
 ```
 
-1. **Waypoints**: a grid on a sphere centered on the object (`scan.center`,
-   `scan.radius`), ring by ring; the camera always points at the center.
+1. **Waypoints**: points on a sphere centered on the object (`scan.center`,
+   `scan.radius`), ring by ring or from a blue-noise file (see
+   [Waypoint layouts](#waypoint-layouts-rings-or-blue-noise)); the camera
+   always points at the center.
 2. **Line of sight**: waypoints whose view of the center is blocked by a scene
    object (e.g. the platform stem) are dropped.
 3. **IK candidates**: for each waypoint, the arm configurations that reach it
@@ -85,6 +88,105 @@ every waypoint: gray = to do, green = done.
 More on the method, the timing of each phase and all the runs:
 [`ur_automata_scan_tsp/README.md`](../src/automata_robot/ur_automata_scan_tsp/README.md).
 
+## Waypoint layouts: rings or blue noise
+
+The waypoints come from one of two layouts, chosen by `scan.waypoints_file` in
+`automata_config.yaml`. Everything after them (line of sight, IK, order,
+planning, execution, photos) is the same.
+
+| | rings (default) | blue noise |
+|---|---|---|
+| `waypoints_file` | `""` | path of `scan_waypoints_blue_noise.yaml` |
+| points from | `num_rings`, `points_per_ring`, `equator_exclusion_*`, `stagger_rings`, `adaptive_rings` | `relaxed_blue_noise.py` (these parameters are ignored) |
+| layout | horizontal rings, pole to equator | 2 poles, 15 points just above the equator, 73 spread evenly by repulsion |
+| real robot plan | `recordings/scan_tsp_real_v3.yaml` | a new file, e.g. `recordings/scan_tsp_real_bn.yaml` |
+
+Two different files are involved with blue noise: the **points**
+(`ur_automata_bringup/config/scan_waypoints_blue_noise.yaml`, where to look,
+written by the script) and the **plan** (`recordings/<name>.yaml`, how to move,
+written by `mode:=plan`).
+
+The plan stores its waypoints. Execute compares them with the ones of the
+current config and refuses the plan when they differ (e.g.
+`waypoint: 91 nel piano, 90 ora`): **execute a plan with the same
+`waypoints_file` it was planned with**.
+
+### Rings (the usual layout)
+
+1. In `automata_config.yaml`: `waypoints_file: ""`.
+2. In the container, after a change of the config:
+
+   ```bash
+   cd ~/ur
+   colcon build --packages-select ur_automata_bringup && source install/setup.bash
+   ```
+
+3. Execute the real-robot plan, press **Play** on the pendant, then start from the host:
+
+   ```bash
+   ros2 launch ur_automata_bringup ur_automata_bringup.launch.py plan_file:=/home/ros/ur/recordings/scan_tsp_real_v3.yaml
+   ```
+
+   ```bash
+   mosquitto_pub -t 'automata/scan3d/start' -q 1 -m 'object_1'
+   ```
+
+To plan the rings again: robot in `home`, then
+`… ur_automata_bringup.launch.py mode:=plan plan_file:=/home/ros/ur/recordings/<new name>.yaml`.
+
+### Blue noise
+
+1. **Points** (host, only when the script changes: it needs matplotlib):
+
+   ```bash
+   python3 ~/ur/src/automata_robot/ur_automata_scan/scripts/relaxed_blue_noise.py
+   ```
+
+   It writes the unit directions from the center to
+   `ur_automata_bringup/config/scan_waypoints_blue_noise.yaml` and shows a 3D
+   plot. Settings at the top of the script: `TOTAL_POINTS` (90),
+   `EQUATOR_POINTS` (15), `EQUATOR_ELEVATION_DEG` (1°), `ITERATIONS` (100);
+   seed 42, so the same settings give the same points.
+
+2. **Config** (`automata_config.yaml`), then rebuild `ur_automata_bringup` as above:
+
+   ```yaml
+   waypoints_file: /home/ros/ur/src/automata_robot/ur_automata_bringup/config/scan_waypoints_blue_noise.yaml
+   ```
+
+   The node reads this file from the source folder: after running the script
+   again no rebuild is needed, only a new plan.
+
+3. **Plan** (container, robot in `home`, it does not move):
+
+   ```bash
+   ros2 launch ur_automata_bringup ur_automata_bringup.launch.py mode:=plan plan_file:=/home/ros/ur/recordings/scan_tsp_real_bn.yaml
+   ```
+
+   In the summary check `Candidati: … su N waypoint raggiungibili (… vista
+   coperta, … irraggiungibili)` and the motion time, then Ctrl+C.
+
+4. **Execute**, with the same config, then **Play** and the start as for the rings:
+
+   ```bash
+   ros2 launch ur_automata_bringup ur_automata_bringup.launch.py plan_file:=/home/ros/ur/recordings/scan_tsp_real_bn.yaml
+   ```
+
+How the node uses the file: every direction becomes
+`center + radius × direction` in `planning.global_frame` (`world`, the robot
+base), so the file stays valid when `center` or `radius` change (plan again).
+The camera points at the center exactly as for the rings; `z >= 0` goes to the
+upper hemisphere and `hemisphere` still applies.
+
+**The equator.** `center` is the top face of the disk: from a point exactly on
+the equator the line of sight to the center grazes that face and the waypoint
+is dropped (`vista coperta da 'platform'`, 14 of 15 at 0°). The script raises
+the equator by `EQUATOR_ELEVATION_DEG`: at 1° two points (azimuth 120° and 144°,
+stem side) are still dropped, from 2.4° all 15 pass. With 1° the plan drops 5
+points for line of sight (those 2 plus 3 lower points really hidden by the
+platform). A dropped point cannot be left to the motion planner instead: a
+waypoint without a collision-free IK cannot be reached by any motion.
+
 ## Scan parameters (`scan:`)
 
 All in `automata_config.yaml`; rebuild `ur_automata_bringup` after a change.
@@ -97,6 +199,7 @@ All in `automata_config.yaml`; rebuild `ur_automata_bringup` after a change.
 | `radius` | sphere radius (0.25 m). The hardest constraint: larger values quickly push waypoints out of reach |
 | `hemisphere` | `upper` \| `lower` \| `full` (upper first) |
 | `direction` | `latitudinal` (ring by ring) \| `longitudinal` (meridian by meridian) |
+| `waypoints_file` | `""`: rings from the parameters below. A path: waypoints from a file of unit directions (see [Waypoint layouts](#waypoint-layouts-rings-or-blue-noise)); `num_rings` … `adaptive_rings` and the equator exclusion are then ignored |
 | `num_rings`, `points_per_ring` | density in latitudinal mode (4 × 15) |
 | `num_arc`, `points_per_arc` | density in longitudinal mode |
 | `equator_exclusion_upper_deg`, `equator_exclusion_lower_deg` | forbidden band around the equator, per hemisphere |

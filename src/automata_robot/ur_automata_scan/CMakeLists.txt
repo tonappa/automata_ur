@@ -30,6 +30,7 @@ ament_target_dependencies(sphere_waypoint_generator
   geometry_msgs
   Eigen3
 )
+target_link_libraries(sphere_waypoint_generator yaml-cpp::yaml-cpp)
 
 # Sequence DP (STL only)
 add_library(scan_sequence_planner

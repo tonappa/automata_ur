@@ -245,6 +245,7 @@ int main(int argc, char ** argv)
   node->declare_parameter<double>     ("scan_radius",               0.35);
   node->declare_parameter<std::string>("scan_hemisphere",           "upper");
   node->declare_parameter<std::string>("scan_direction",            "latitudinal");
+  node->declare_parameter<std::string>("scan_waypoints_file",       "");   // "" = rings from the generator
   node->declare_parameter<int>        ("scan_num_rings",            4);
   node->declare_parameter<int>        ("scan_points_per_ring",      8);
   node->declare_parameter<int>        ("scan_num_arc",              6);
@@ -308,6 +309,7 @@ int main(int argc, char ** argv)
   const double      radius          = node->get_parameter("scan_radius").as_double();
   const std::string hemi_str        = node->get_parameter("scan_hemisphere").as_string();
   const std::string dir_str         = node->get_parameter("scan_direction").as_string();
+  const std::string waypoints_file  = node->get_parameter("scan_waypoints_file").as_string();
   const bool        lock_pitch      = node->get_parameter("scan_lock_pitch").as_bool();
   const std::vector<std::string> planner_names = node->get_parameter("scan_planners").as_string_array();
   const std::string ompl_algorithm  = node->get_parameter("scan_ompl_algorithm").as_string();
@@ -367,7 +369,12 @@ int main(int argc, char ** argv)
   else return fail("scan_direction must be latitudinal or longitudinal.");
 
   std::vector<geometry_msgs::msg::Pose> upper_pts, lower_pts;
-  if (cfg.hemisphere == HEMISPHERE_FULL) {
+  if (!waypoints_file.empty()) {
+    std::string error;
+    if (!load_waypoints_file(waypoints_file, cfg.center, cfg.radius, upper_pts, lower_pts, error)) return fail(error);
+    if (cfg.hemisphere == HEMISPHERE_UPPER) lower_pts.clear();
+    if (cfg.hemisphere == HEMISPHERE_LOWER) upper_pts.clear();
+  } else if (cfg.hemisphere == HEMISPHERE_FULL) {
     ScanConfig cfg_upper = cfg; cfg_upper.hemisphere = HEMISPHERE_UPPER;
     ScanConfig cfg_lower = cfg; cfg_lower.hemisphere = HEMISPHERE_LOWER;
     upper_pts = generate_waypoints(cfg_upper);

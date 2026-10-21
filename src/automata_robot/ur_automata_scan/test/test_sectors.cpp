@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <fstream>
+#include <string>
 
 #include "ur_automata_scan/sphere_waypoint_generator.hpp"
 
@@ -96,4 +98,31 @@ int main(int argc, char ** argv)
 {
   ::testing::InitGoogleTest(&argc, argv);
   return RUN_ALL_TESTS();
+}
+
+// Waypoints file: scaled onto the sphere, split by z, camera Y axis at the center.
+TEST(WaypointsFile, LoadsDirectionsOntoTheSphere)
+{
+  const std::string path = testing::TempDir() + "waypoints_test.yaml";
+  {
+    std::ofstream f(path);
+    f << "points:\n  - [0, 0, 1]\n  - [1, 0, 0]\n  - [0, 2, -2]\n";
+  }
+  const Eigen::Vector3d center(0.133, 0.375, 0.455);
+  std::vector<geometry_msgs::msg::Pose> up, lo;
+  std::string error;
+  ASSERT_TRUE(load_waypoints_file(path, center, 0.25, up, lo, error)) << error;
+  ASSERT_EQ(up.size(), 2u);   // pole and equator
+  ASSERT_EQ(lo.size(), 1u);
+
+  std::vector<geometry_msgs::msg::Pose> all = up;
+  all.insert(all.end(), lo.begin(), lo.end());
+  for (const auto & p : all) {
+    EXPECT_NEAR((pos(p) - center).norm(), 0.25, 1e-9);
+    Eigen::Quaterniond q(p.orientation.w, p.orientation.x, p.orientation.y, p.orientation.z);
+    Eigen::Vector3d y_axis = q * Eigen::Vector3d::UnitY();
+    EXPECT_NEAR(y_axis.dot((center - pos(p)).normalized()), 1.0, 1e-9);
+  }
+
+  EXPECT_FALSE(load_waypoints_file(path + ".missing", center, 0.25, up, lo, error));
 }

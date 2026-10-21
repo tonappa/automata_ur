@@ -29,6 +29,7 @@ planning:
 scan:                                    # sphere, waypoints, IK, planners, scene: see scan.md
   center: [0.133, 0.375, 0.455]
   radius: 0.25
+  waypoints_file: ""                     # "" = rings, or the blue-noise points file (scan.md)
   ...
 
 scan3d:                                  # ROS topics of the photo handshake: see mqtt.md
@@ -85,9 +86,11 @@ rebuild `ur_io_ros2_manager` and restart the bring-up.
 
 ## The camera TCP and the HSI frame
 
-The end effector is `ee_automata_V2.stl` on `tool0`. The TCP `ee_automata_tcp`
+The end effector is `ee_automata_V3.stl` on `tool0`. The TCP `ee_automata_tcp`
 is the **lens center**: `xyz = (0, 0.052, 0.1745)` from `tool0`, optical axis
-along its **Y** axis. The hyperspectral sensor frame `ee_automata_hsi` is at
+along its **Y** axis. On it, `ee_optical_frame` (being tested) is the optical
+frame of the camera, optical axis along **Z**: its pose goes in the photo
+requests (see [mqtt.md](mqtt.md)). The hyperspectral sensor frame `ee_automata_hsi` is at
 `xyz = (0, 0.072, 0.091)` from `tool0` (83.5 mm closer to the flange and 20 mm
 further forward than the camera), looking along Y too. A new end effector means changing both the mesh and this
 offset in `ur_automata_description/urdf/ur_automata.urdf.xacro`, then planning

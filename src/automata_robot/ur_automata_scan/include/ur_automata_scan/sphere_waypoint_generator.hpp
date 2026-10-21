@@ -1,5 +1,6 @@
 #pragma once
 
+#include <string>
 #include <vector>
 
 #include <Eigen/Geometry>
@@ -32,6 +33,14 @@ struct ScanConfig {
 
 // Scan poses; at every pose the end-effector Y axis points at the center.
 std::vector<geometry_msgs::msg::Pose> generate_waypoints(const ScanConfig & cfg);
+
+// Scan poses from a YAML file of unit directions from the center
+// (points: [[x, y, z], ...], written by scripts/relaxed_blue_noise.py).
+// z >= 0 goes to `upper`, z < 0 to `lower`. False with `error` on a bad file.
+bool load_waypoints_file(const std::string & path, const Eigen::Vector3d & center, double radius,
+                         std::vector<geometry_msgs::msg::Pose> & upper,
+                         std::vector<geometry_msgs::msg::Pose> & lower,
+                         std::string & error);
 
 // An azimuth slice of one hemisphere (see docs/scan.md, sectors).
 struct SectorBlock {

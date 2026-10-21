@@ -52,6 +52,7 @@ def generate_launch_description():
             "scan_radius":                 s["radius"],
             "scan_hemisphere":             s["hemisphere"],
             "scan_direction":              s["direction"],
+            "scan_waypoints_file":         str(s.get("waypoints_file", "") or ""),
             "scan_num_rings":              s["num_rings"],
             "scan_points_per_ring":        s["points_per_ring"],
             "scan_num_arc":                s["num_arc"],

@@ -48,6 +48,10 @@ scan:
   radius: 0.25              # m
   hemisphere: full          # upper | lower | full (upper first)
   direction: latitudinal    # latitudinal | longitudinal
+  # Waypoints from relaxed_blue_noise.py instead of the rings below ("" = rings), e.g.
+  # /home/ros/ur/src/automata_robot/ur_automata_bringup/config/scan_waypoints_blue_noise.yaml
+  #waypoints_file: ""
+  waypoints_file: /home/ros/ur/src/automata_robot/ur_automata_bringup/config/scan_waypoints_blue_noise.yaml
 
   # No waypoints within this angle of the equator (deg).
   equator_exclusion_upper_deg: 1.0

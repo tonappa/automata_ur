@@ -25,7 +25,9 @@ that order, the configuration of each task (a shortest path in a layered graph).
 1. **IK candidates**: every valid configuration of every waypoint, with the same
    filters as `scan_sequence_node` (pitch × IK branches, scene collisions,
    whole platform visible, line of sight, slow retry, fallback points). The
-   waypoints are the same list, numbered like the `#N` of its table.
+   waypoints are the same list, numbered like the `#N` of its table, or come
+   from the blue-noise file of `scan.waypoints_file` (see
+   [docs/scan.md](../../../docs/scan.md#waypoint-layouts-rings-or-blue-noise)).
 2. **Visit order**, `order:=`
    - `alternate` (default, the best measured): starts from the solution of
      `scan_sequence_node` (sector order + DP), then repeats: OR-Tools TSP on
@@ -140,14 +142,15 @@ launcher, by hand when this launch file is used on its own):
 | topic (default) | direction | payload |
 |---|---|---|
 | `/scan3d/start` | in | object name, e.g. `object_3`: starts a scan |
-| `/scan3d/acquire` | out | `acquire: object_3; camera pose: [x, y, z, qx, qy, qz, qw]; waypoint_5` |
+| `/scan3d/acquire` | out | `acquire: object_3; camera pose: [x, y, z, qx, qy, qz, qw]; waypoint_5; exposure_us: 8000` |
 | `/scan3d/status` | in | camera state (JSON): `measure_complete` with the same object and waypoint → next waypoint |
 | `/scan3d/done` | out | `scan3D object_3` at the end (`scan3D object_3 ERROR` if interrupted) |
 
-The pose is the one of `ee_automata_tcp` in the `world` frame (m, quaternion).
-The number `n` goes from 1 at the north pole to N at the south pole, ring by
-ring, counterclockwise from +X inside a ring, counting only the waypoints of
-the plan. The robot visits them in the TSP order, so the numbers come out of
+The pose is the one of `ee_optical_frame` in the `world` frame (m, quaternion),
+read from the robot on the waypoint.
+The number `n` goes from 1 at the north pole to N at the south pole, from the
+top down, counterclockwise from +X at the same height, counting only the
+waypoints of the plan. The robot visits them in the TSP order, so the numbers come out of
 order. After `/scan3d/done` the node waits for the next object. Topic names and
 `wait_for_next` (false = do not wait for the camera) are in the `scan3d:`
 section of `automata_config.yaml`; MQTT topics, camera app and tests by hand are
