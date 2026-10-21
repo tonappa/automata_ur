@@ -65,7 +65,7 @@ static bool is_scene_occluding(
 {
   static const std::set<std::string> ignored_objects = {
     "support_center", "artefact", "table_margin",
-    "keepout_stem_base", "keepout_stem", "keepout_disk", "keepout_support"};
+    "keepout_stem_base", "keepout_stem", "keepout_disk", "keepout_riser", "keepout_support"};
   const double ignore_near_center = 0.03;   // m
 
   const Eigen::Vector3d seg = center - from;

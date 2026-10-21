@@ -26,6 +26,9 @@ struct SceneOptions {
   bool   disk_enabled = false;
   double disk_diameter = 0.36;
   double disk_height = 0.01;
+  bool   riser_enabled = false;
+  double riser_diameter = 0.23;
+  double riser_height = 0.03;
   bool   support_enabled = false;
   double support_margin = 0.01;
 

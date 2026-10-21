@@ -37,6 +37,9 @@ public:
     declare_parameter<bool>("keepout_disk_enabled", false);
     declare_parameter<double>("keepout_disk_diameter", 0.36);
     declare_parameter<double>("keepout_disk_height", 0.01);
+    declare_parameter<bool>("keepout_riser_enabled", false);
+    declare_parameter<double>("keepout_riser_diameter", 0.23);
+    declare_parameter<double>("keepout_riser_height", 0.03);
     declare_parameter<bool>("keepout_support_enabled", false);
     declare_parameter<double>("keepout_support_margin", 0.01);
 
@@ -75,6 +78,9 @@ public:
     opt.disk_enabled       = get_parameter("keepout_disk_enabled").as_bool();
     opt.disk_diameter      = get_parameter("keepout_disk_diameter").as_double();
     opt.disk_height        = get_parameter("keepout_disk_height").as_double();
+    opt.riser_enabled      = get_parameter("keepout_riser_enabled").as_bool();
+    opt.riser_diameter     = get_parameter("keepout_riser_diameter").as_double();
+    opt.riser_height       = get_parameter("keepout_riser_height").as_double();
     opt.support_enabled    = get_parameter("keepout_support_enabled").as_bool();
     opt.support_margin     = get_parameter("keepout_support_margin").as_double();
     opt.wall_back_y     = get_parameter("wall_back_y").as_double();
@@ -123,10 +129,11 @@ public:
       RCLCPP_INFO(
         get_logger(),
         "Keep-out: stem_base %s (d %.3f h %.3f) | stem %s (d %.3f h %.3f) | disk %s (d %.3f h %.3f) | "
-        "support %s (margin %.3f)",
+        "riser %s (d %.3f h %.3f) | support %s (margin %.3f)",
         opt.stem_base_enabled ? "ON" : "off", opt.stem_base_diameter, opt.stem_base_height,
         opt.stem_enabled ? "ON" : "off", opt.stem_diameter, opt.stem_height,
         opt.disk_enabled ? "ON" : "off", opt.disk_diameter, opt.disk_height,
+        opt.riser_enabled ? "ON" : "off", opt.riser_diameter, opt.riser_height,
         opt.support_enabled ? "ON" : "off", opt.support_margin);
     }
 

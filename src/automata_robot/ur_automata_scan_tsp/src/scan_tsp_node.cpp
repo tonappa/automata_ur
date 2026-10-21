@@ -462,6 +462,15 @@ int main(int argc, char ** argv)
     camera = st.getGlobalLinkTransform(ee_link);
   };
 
+  // OPTICAL FRAME
+  auto optical_pose_of = [&](const RecordedSegment & seg, Eigen::Isometry3d & camera) {
+    moveit::core::RobotState st(current);
+    st.setVariablePositions(seg.joint_names, seg.points.back().positions);
+    st.update();
+    camera = st.getGlobalLinkTransform("ee_optical_frame");
+  };
+
+
   // EXECUTE: load, check, run.
   if (mode == "execute") {
     const auto load_t0 = std::chrono::steady_clock::now();
@@ -768,7 +777,9 @@ int main(int argc, char ** argv)
           set_frustum_reached(markers, k);
           markers_pub->publish(markers);
           const int n = photo_number[seg.waypoint];
-          const std::vector<double> & c = seg.camera_pose;   // x y z qx qy qz qw, global_frame
+          const geometry_msgs::msg::Pose live = move_group.getCurrentPose("ee_optical_frame").pose;
+          const std::vector<double> c = {live.position.x, live.position.y, live.position.z,
+                                         live.orientation.x, live.orientation.y, live.orientation.z, live.orientation.w};
 
           // Set before the request, so an older "measure_complete" does not count.
           {
@@ -780,7 +791,7 @@ int main(int argc, char ** argv)
 
           char text[512];
           std::snprintf(text, sizeof(text),
-                        "acquire: %s; camera pose: [%.4f, %.4f, %.4f, %.5f, %.5f, %.5f, %.5f]; waypoint_%d",
+                        "acquire: %s; camera pose: [%.4f, %.4f, %.4f, %.5f, %.5f, %.5f, %.5f]; waypoint_%d; exposure_us: 8000",
                         object_name.c_str(), c[0], c[1], c[2], c[3], c[4], c[5], c[6], n);
           std_msgs::msg::String msg;
           msg.data = text;
@@ -1356,6 +1367,12 @@ int main(int argc, char ** argv)
       const Eigen::Quaterniond q(camera.linear());
       seg.camera_pose = {camera.translation().x(), camera.translation().y(), camera.translation().z(),
                          q.x(), q.y(), q.z(), q.w()};
+
+      Eigen::Isometry3d camera_optical;
+      optical_pose_of(seg, camera_optical);
+      const Eigen::Quaterniond q2(camera_optical.linear());
+      seg.optical_pose = {camera_optical.translation().x(), camera_optical.translation().y(), camera_optical.translation().z(),
+                         q2.x(), q2.y(), q2.z(), q2.w()};
     }
     out.recording.segments.push_back(seg);
   }

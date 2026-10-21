@@ -11,6 +11,14 @@
         <joint name="wrist_2_joint" value="1.5708"/>
         <joint name="wrist_3_joint" value="0"/>
     </group_state>
+    <group_state name="calibration" group="ur_manipulator">
+        <joint name="elbow_joint" value="1.46374356"/>
+        <joint name="shoulder_lift_joint" value="-1.92845242"/>
+        <joint name="shoulder_pan_joint" value="0.0687074509"/>
+        <joint name="wrist_1_joint" value="-2.6161376"/>
+        <joint name="wrist_2_joint" value="0.19509251"/>
+        <joint name="wrist_3_joint" value="-0.0618200634"/>
+    </group_state>
     <group_state name="up" group="ur_manipulator">
         <joint name="elbow_joint" value="0"/>
         <joint name="shoulder_lift_joint" value="-1.571"/>

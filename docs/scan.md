@@ -176,8 +176,9 @@ Safety volumes (all in meters, `0` or `enabled: false` = off):
 - `table_margin`: yellow keep-out slab on the table under the sphere (MoveIt
   collision checks are yes/no, this is the margin). Under the disk there are
   only ~28 cm: 2 cm already costs the lowest waypoints.
-- `keepouts`: cylinders around the stem base, the stem, the disk (≥ 1 cm thick)
-  and a box around the support block, only with `platform_sim: false`.
+- `keepouts`: cylinders around the stem base, the stem, the disk (≥ 1 cm thick),
+  a `riser` cylinder with the same center as the disk and a box around the
+  support block, only with `platform_sim: false`.
 - `walls`: back, left, right walls and a ceiling (`top_z` above the highest
   waypoint plus the end effector). Limits: `back_y` ≥ −0.42, `right_x` ≥ 0.75.
 

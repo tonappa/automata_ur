@@ -307,8 +307,10 @@ build_scan_scene(const std::string &global_frame, const Eigen::Vector3d &center,
   const bool use_stem_base = !platform_sim && opt.stem_base_enabled;
   const bool use_stem      = !platform_sim && opt.stem_enabled;
   const bool use_disk      = !platform_sim && opt.disk_enabled;
+  const bool use_riser     = !platform_sim && opt.riser_enabled;
   const bool use_support   = !platform_sim && opt.support_enabled;
-  moveit_msgs::msg::CollisionObject keepout_stem_base, keepout_stem, keepout_disk, keepout_support;
+  moveit_msgs::msg::CollisionObject keepout_stem_base, keepout_stem, keepout_disk, keepout_riser,
+                                    keepout_support;
 
   const double stem_axis_x = center.x();
   const double stem_axis_y = center.y() + 0.20;
@@ -340,6 +342,15 @@ build_scan_scene(const std::string &global_frame, const Eigen::Vector3d &center,
     Eigen::Vector3d pos(center.x(), center.y(), center.z() - opt.disk_height / 2.0);
     keepout_disk = make_obj("keepout_disk", shape, pos, identity_quat(),
                             global_frame, stamp);
+  }
+  if (use_riser) {
+    // Same center as the disk keep-out.
+    shape_msgs::msg::SolidPrimitive shape;
+    shape.type = shape_msgs::msg::SolidPrimitive::CYLINDER;
+    shape.dimensions = {opt.riser_height, opt.riser_diameter / 2.0};
+    Eigen::Vector3d pos(center.x(), center.y(), center.z() - opt.disk_height / 2.0);
+    keepout_riser = make_obj("keepout_riser", shape, pos, identity_quat(),
+                             global_frame, stamp);
   }
   if (use_support) {
     // Block on top of the stem (0.12 x 0.18 m, 0.054..0.007 m below `center`),
@@ -377,6 +388,7 @@ build_scan_scene(const std::string &global_frame, const Eigen::Vector3d &center,
   if (use_stem_base)       scene.world.collision_objects.push_back(keepout_stem_base);
   if (use_stem)            scene.world.collision_objects.push_back(keepout_stem);
   if (use_disk)            scene.world.collision_objects.push_back(keepout_disk);
+  if (use_riser)           scene.world.collision_objects.push_back(keepout_riser);
   if (use_support)         scene.world.collision_objects.push_back(keepout_support);
 
   if (platform_sim) {
@@ -411,6 +423,7 @@ build_scan_scene(const std::string &global_frame, const Eigen::Vector3d &center,
   if (use_stem_base) scene.object_colors.push_back(make_color("keepout_stem_base", 0.4f, 0.7f, 1.0f, 0.2f));
   if (use_stem)      scene.object_colors.push_back(make_color("keepout_stem",      0.4f, 0.7f, 1.0f, 0.2f));
   if (use_disk)      scene.object_colors.push_back(make_color("keepout_disk",      0.4f, 0.7f, 1.0f, 0.2f));
+  if (use_riser)     scene.object_colors.push_back(make_color("keepout_riser",     0.4f, 0.7f, 1.0f, 0.2f));
   if (use_support)   scene.object_colors.push_back(make_color("keepout_support",   0.4f, 0.7f, 1.0f, 0.2f));
   if (use_leftwall)  scene.object_colors.push_back(make_color("leftwall",  0.6f, 0.6f, 0.6f, 0.1f));
   if (use_rightwall) scene.object_colors.push_back(make_color("rightwall", 0.6f, 0.6f, 0.6f, 0.1f));

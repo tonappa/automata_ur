@@ -108,7 +108,7 @@
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
-        <mesh filename="package://ur_automata_description/meshes/ee_automata_V2.stl" scale="0.001 0.001 0.001"/>
+        <mesh filename="package://ur_automata_description/meshes/ee_automata_V3.stl" scale="0.001 0.001 0.001"/>
       </geometry>
       <material name="aluminum">
         <color rgba="0.78 0.78 0.80 1.0"/>
@@ -117,7 +117,7 @@
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
-        <mesh filename="package://ur_automata_description/meshes/ee_automata_V2.stl" scale="0.001 0.001 0.001"/>
+        <mesh filename="package://ur_automata_description/meshes/ee_automata_V3.stl" scale="0.001 0.001 0.001"/>
       </geometry>
     </collision>
   </link>
@@ -129,6 +129,15 @@
     <child link="ee_automata_tcp"/>
   </joint>
   <link name="ee_automata_tcp"/>
+
+   <!-- TEST NEW CAMERA OPTICAL FRAME -->
+  <joint name="ee_automata_optical_joint" type="fixed">
+  <origin xyz="0.000470335782 -0.0125383607 0.00579744229" rpy="-1.562 0 -0.003"/>
+    <!-- <origin xyz="0.000470335782 -0.0125383607 0.00579744229" quat_xyzw="-0.703955141 0.00109810368 -0.00113065432 0.710242688"/> -->
+    <parent link="ee_automata_tcp"/>
+    <child link="ee_optical_frame"/>
+  </joint>
+  <link name="ee_optical_frame"/>
 
   <!-- Hyperspectral sensor: 83.5 mm closer to the flange than the camera and
        20 mm further forward; it looks along Y too. -->

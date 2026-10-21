@@ -20,6 +20,7 @@ struct RecordedSegment {
   // Camera pose at the end (x y z qx qy qz qw, planning frame), waypoints only:
   // the replay checks the current robot model still puts the camera there.
   std::vector<double> camera_pose;
+  std::vector<double> optical_pose;    // x y z qx qy qz qw, planning frame
   std::vector<RecordedPoint> points;
 };
 
