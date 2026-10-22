@@ -1,0 +1,83 @@
+# Operator GUI (AUTOMATA SCAN)
+
+[← back to the README](../README.md)
+
+A web page to start the bring-up, follow the scan and simulate the
+orchestrator, without typing commands. It runs on the host and drives the
+container with `docker exec`; nothing in `src/` depends on it.
+
+```bash
+python3 ~/ur/gui/scan_gui.py
+```
+
+Then open <http://localhost:8080> (only reachable from this PC). Ctrl+C on the
+server also stops the bring-up and the camera app started from the GUI; a
+bring-up started by hand in a terminal is not touched.
+
+Host requirements: `python3-yaml`, `mosquitto-clients`, the container
+`ur_container` running, internet for the 3D view (three.js from a CDN).
+
+## Layout
+
+| Column | Contents |
+|---|---|
+| left | **Bring-up** (sequence, Execute/Plan, speed, buttons, scan light) and **Simulated orchestrator** |
+| center | **Scan**: percentage, progress bar, 3D view of the waypoints |
+| right | **Log** for the operator (full launch output in `log/scan_gui_launch.log`) |
+
+Below 1250 px of width the log moves under the other cards, below 900 px
+everything is in one column.
+
+## Typical run
+
+1. Write the sequence name (a file in `recordings/`, e.g. `scan_tsp_real_bn_1`;
+   `.yaml` is added, a full path is reduced to the file name). The grey text in
+   the empty field is only an example.
+2. Choose **Execute**, set the speed, press **Avvia**.
+3. When the popup **Premi Play sul teach pendant** appears, press Play on the
+   External Control program; the popup closes by itself.
+4. Wait for `In attesa dell'oggetto` in the log.
+5. Switch the **Simulated orchestrator** on (it starts the camera app), write
+   the artifact name, press **Start scan**.
+6. After the scan `done`: **Start HSI**, then **HSI measure_complete** when the
+   robot is above the object.
+
+## Controls
+
+| Control | What it does |
+|---|---|
+| Sequence | plan file in `recordings/`: letters, digits, `_ . -` (no spaces) |
+| Execute / Plan | `mode:=execute` (the file must exist) or `mode:=plan` (asks before overwriting a file) |
+| Speed 5–100 % | `speed:=0.05 … 1.0`, fraction of the planned speed, also for the HSI. **Read only at Avvia**: moving the slider during a run changes nothing until the next start |
+| Avvia | `ros2 launch ur_automata_bringup ur_automata_bringup.launch.py mode:=… plan_file:=… speed:=…` in the container |
+| Pausa / Riprendi | `/scan_tsp_node/pause` and `/scan_tsp_node/start`: the robot stops after the current motion and resumes from there |
+| Stop | SIGINT to the launch in the container (like Ctrl+C) |
+| Home | MoveGroup action to the SRDF `home` pose (Pilz PTP, OMPL as fallback) at the slider speed; only when no scan or HSI is running |
+| Reset | stop, start again in Execute with the sequence of the field, wait for the scan node, Play popup, then Home. Use it when a run was interrupted with the robot away from home |
+| Scan light | `ros2 topic pub --once /scan3d/light std_msgs/msg/Bool` |
+| Simulated orchestrator | starts `~/venvs/vimbax/bin/python mqtt_client.py --test-with-broker` in `~/mqtt_client_tutorial` (it brings its own broker on port 1883) |
+| Start scan / Start HSI | `mosquitto_pub -q 1` on `automata/scan3d/start` / `automata/hsi/start` with the artifact name |
+| HSI measure_complete | `hsi/status` with `{"state": "measure_complete", "object": "<name>"}` |
+
+The last `done` messages (`automata/scan3d/done`, `automata/hsi/done`) are
+shown under the orchestrator buttons.
+
+## Play popup
+
+While a bring-up runs in Execute, the server listens to
+`/io_and_status_controller/robot_program_running`. When the driver reports
+`false` (Play not pressed yet, program stopped on the pendant, protective
+stop) the popup is shown in the middle of the page; it disappears when the
+value becomes `true`. It appears a few seconds after Avvia, once the driver is
+up. Not shown in Plan mode.
+
+## 3D view
+
+One pyramid per waypoint of the plan, in the visit order: apex at the camera
+lens, base towards the object (optical axis +Y of `ee_automata_tcp`, the full
+waypoint orientation is applied). A pyramid turns green when its photo is
+taken (the photo pose is matched to the nearest waypoint). The white disk is
+the platform, centered on `scan.center`. Drag to rotate, scroll to zoom.
+
+The rectangle of the base is 4:3 with the long side along X of the TCP, a
+guess: the real image orientation of the camera is not checked.

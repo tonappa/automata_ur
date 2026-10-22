@@ -798,7 +798,7 @@ int main(int argc, char ** argv)
 
           char text[512];
           std::snprintf(text, sizeof(text),
-                        "acquire: %s; camera pose: [%.4f, %.4f, %.4f, %.5f, %.5f, %.5f, %.5f]; waypoint_%d; exposure_us: 8000",
+                        "acquire: %s; camera pose: [%.4f, %.4f, %.4f, %.5f, %.5f, %.5f, %.5f]; waypoint_%d",//; exposure_us: 70000",
                         object_name.c_str(), c[0], c[1], c[2], c[3], c[4], c[5], c[6], n);
           std_msgs::msg::String msg;
           msg.data = text;

@@ -29,6 +29,9 @@ axis of the frame). URDF frame `ee_automata_hsi`, on `tool0`:
 | camera `ee_automata_tcp` | 0 | 52 mm | 174.5 mm |
 | HSI `ee_automata_hsi` | 0 | 72 mm (+20) | 91 mm (−83.5) |
 
+On it, `ee_automata_hsi_optical` (same origin, rotated −90° about X, viewing
+axis = Z) is the frame of the pose sent on `/hsi/acquire` (`hsi.pose_link`).
+
 Measurement pose: the HSI frame `hsi.distance` (0.30 m) above `scan.center`,
 the Y axis pointing down at it. The rotation about the vertical axis is free:
 the node tries one every 10°, solves the IK starting from `home` (TRAC-IK,

@@ -39,7 +39,8 @@ scan3d:                                  # ROS topics of the photo handshake: se
   light_topic: /scan3d/light             # scan lights (std_msgs/Bool); "" = no lights
 
 hsi:                                     # hyperspectral measurement: see ur_automata_hsi/README.md
-  link: ee_automata_hsi
+  link: ee_automata_hsi                  # frame moved above scan.center
+  pose_link: ee_automata_hsi_optical     # frame of the pose sent on /hsi/acquire
   distance: 0.30                         # m above scan.center
   start_topic: /hsi/start
   ...
@@ -92,7 +93,8 @@ along its **Y** axis. On it, `ee_optical_frame` (being tested) is the optical
 frame of the camera, optical axis along **Z**: its pose goes in the photo
 requests (see [mqtt.md](mqtt.md)). The hyperspectral sensor frame `ee_automata_hsi` is at
 `xyz = (0, 0.072, 0.091)` from `tool0` (83.5 mm closer to the flange and 20 mm
-further forward than the camera), looking along Y too. A new end effector means changing both the mesh and this
+further forward than the camera), looking along Y too; on it, `ee_automata_hsi_optical`
+(rotated −90° about X, viewing axis along **Z**) is the pose sent in the HSI requests. A new end effector means changing both the mesh and this
 offset in `ur_automata_description/urdf/ur_automata.urdf.xacro`, then planning
 again.
 

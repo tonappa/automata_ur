@@ -109,6 +109,7 @@ scan3d:
 # HSI measurement (ur_automata_hsi). Speed: the `speed` launch argument, as the scan.
 hsi:
   link:           ee_automata_hsi    # sensor frame in the URDF
+  pose_link:      ee_automata_hsi_optical   # frame of the pose sent on acquire_topic
   distance:       0.30               # m, from scan.center
   start_topic:    /hsi/start         # in:  object name
   acquire_topic:  /hsi/acquire       # out: measurement request with the HSI pose

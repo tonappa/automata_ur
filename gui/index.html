@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AUTOMATA SCAN</title>
+<style>
+  :root {
+    --glass: rgba(255, 255, 255, 0.42);
+    --glass-strong: rgba(255, 255, 255, 0.62);
+    --edge: rgba(255, 255, 255, 0.75);
+    --text: #1d1d1f;
+    --muted: #6e6e73;
+    --blue: #0a84ff;
+    --green: #30d158;
+    --orange: #ff9f0a;
+    --red: #ff453a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", system-ui, sans-serif;
+    color: var(--text);
+    background: #e8ecf5;
+    overflow-x: hidden;
+  }
+  /* Colored blobs behind the glass */
+  .blob { position: fixed; border-radius: 50%; filter: blur(80px); opacity: 0.75; z-index: -1; }
+  .b1 { width: 520px; height: 520px; background: #7aa7ff; top: -140px; left: -120px; }
+  .b2 { width: 460px; height: 460px; background: #ffb3d9; bottom: -160px; right: -100px; }
+  .b3 { width: 380px; height: 380px; background: #9ff0d2; top: 35%; left: 45%; }
+
+  header { display: flex; align-items: center; justify-content: space-between; padding: 22px 28px 6px; }
+  h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; margin: 0; }
+  h2 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 14px; }
+
+  /* Three columns: controls | scan view | log */
+  main { display: grid; grid-template-columns: 380px 1fr 360px; gap: 20px; padding: 16px 28px 28px; align-items: start; }
+  .left { display: flex; flex-direction: column; gap: 20px; }
+  @media (max-width: 1250px) { main { grid-template-columns: 380px 1fr; } .log-card { grid-column: 1 / -1; } #log { height: 280px !important; } }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; padding: 12px 16px; } header { padding: 18px 16px 4px; } }
+
+  .glass {
+    background: var(--glass);
+    backdrop-filter: blur(28px) saturate(180%);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    border: 1px solid var(--edge);
+    border-radius: 26px;
+    box-shadow: 0 10px 40px rgba(31, 38, 135, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    padding: 20px;
+  }
+
+  label { display: block; font-size: 13px; color: var(--muted); margin: 14px 0 6px; }
+  label:first-of-type { margin-top: 0; }
+  input[type=text] {
+    width: 100%; font: inherit; font-size: 15px; padding: 11px 14px;
+    border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.9);
+    background: var(--glass-strong); outline: none; color: var(--text);
+  }
+  input[type=text]:focus { border-color: var(--blue); box-shadow: 0 0 0 4px rgba(10, 132, 255, 0.18); }
+
+  .segmented { display: flex; background: rgba(118, 118, 128, 0.14); border-radius: 12px; padding: 3px; }
+  .segmented button {
+    flex: 1; border: 0; background: transparent; font: inherit; font-size: 14px; font-weight: 500;
+    padding: 8px; border-radius: 9px; color: var(--text); cursor: pointer; transition: all 0.2s;
+  }
+  .segmented button.on { background: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); }
+
+  .speed-row { display: flex; align-items: center; gap: 12px; }
+  .speed-row span { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 48px; text-align: right; }
+  input[type=range] { flex: 1; accent-color: var(--blue); }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+  .btn {
+    border: 0; font: inherit; font-size: 14px; font-weight: 600; padding: 10px 18px; border-radius: 999px;
+    cursor: pointer; color: #fff; background: var(--blue); transition: transform 0.1s, opacity 0.2s;
+    box-shadow: 0 4px 14px rgba(10, 132, 255, 0.3);
+  }
+  .btn:active { transform: scale(0.96); }
+  .btn:disabled { opacity: 0.35; cursor: default; box-shadow: none; }
+  .btn.green { background: var(--green); box-shadow: 0 4px 14px rgba(48, 209, 88, 0.3); }
+  .btn.orange { background: var(--orange); box-shadow: 0 4px 14px rgba(255, 159, 10, 0.3); }
+  .btn.red { background: var(--red); box-shadow: 0 4px 14px rgba(255, 69, 58, 0.3); }
+  .btn.ghost { background: var(--glass-strong); color: var(--text); box-shadow: none; border: 1px solid rgba(255, 255, 255, 0.9); }
+
+  .status { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600;
+            padding: 8px 14px; border-radius: 999px; background: var(--glass-strong); border: 1px solid var(--edge); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #aeaeb2; }
+  .dot.run { background: var(--green); box-shadow: 0 0 10px var(--green); }
+  .dot.pause { background: var(--orange); box-shadow: 0 0 10px var(--orange); }
+  .dot.stop { background: var(--red); }
+
+  .row { display: flex; align-items: center; justify-content: space-between; }
+  .switch { position: relative; width: 51px; height: 31px; flex: none; }
+  .switch input { display: none; }
+  .switch span { position: absolute; inset: 0; background: rgba(120, 120, 128, 0.25); border-radius: 999px; cursor: pointer; transition: 0.25s; }
+  .switch span::before { content: ""; position: absolute; width: 27px; height: 27px; left: 2px; top: 2px; background: #fff;
+                         border-radius: 50%; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.18); transition: 0.25s; }
+  .switch input:checked + span { background: var(--green); }
+  .switch input:checked + span::before { transform: translateX(20px); }
+
+  .dones { margin-top: 14px; display: flex; flex-direction: column; gap: 6px; }
+  .done { font-size: 13px; padding: 8px 12px; border-radius: 12px; background: rgba(48, 209, 88, 0.16); }
+  .done.error { background: rgba(255, 69, 58, 0.16); }
+  .done small { color: var(--muted); margin-right: 6px; }
+
+  .scan-head { display: flex; align-items: baseline; justify-content: space-between; }
+  .percent { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .bar { height: 12px; border-radius: 999px; background: rgba(118, 118, 128, 0.16); overflow: hidden; margin: 8px 0 14px; }
+  .bar div { height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg, #64d2ff, var(--green)); transition: width 0.5s; }
+  #view { width: 100%; height: max(440px, calc(100vh - 290px)); border-radius: 20px; overflow: hidden; background: rgba(255, 255, 255, 0.35); position: relative; }
+  #view .empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 14px; }
+
+  #log { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 13px; line-height: 1.55;
+         height: max(400px, calc(100vh - 186px)); overflow-y: auto; background: rgba(255, 255, 255, 0.35); border-radius: 16px; padding: 12px 14px; }
+  #log div { white-space: pre-wrap; word-break: break-word; }
+  #log .t { color: var(--muted); margin-right: 10px; }
+  #log .error { color: #d70015; }
+  #log .ok { color: #248a3d; }
+
+  .light-row { margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, 0.7); }
+  .light-row span { font-size: 15px; font-weight: 500; }
+  .switch input:disabled + span { opacity: 0.4; cursor: default; }
+
+  #play { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; z-index: 10;
+          background: rgba(30, 30, 40, 0.18); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  #play.show { display: flex; }
+  #play .glass { text-align: center; max-width: 420px; padding: 32px 36px; background: rgba(255, 255, 255, 0.7); }
+  #play .icon { width: 72px; height: 72px; margin: 0 auto 16px; border-radius: 50%; background: var(--green);
+                display: flex; align-items: center; justify-content: center; animation: pulse 1.6s infinite; }
+  #play .icon::after { content: ""; margin-left: 6px; border-style: solid; border-width: 14px 0 14px 22px;
+                       border-color: transparent transparent transparent #fff; }
+  #play h3 { margin: 0 0 8px; font-size: 22px; }
+  #play p { margin: 0; color: var(--muted); font-size: 14px; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(48, 209, 88, 0.5); } 100% { box-shadow: 0 0 0 22px rgba(48, 209, 88, 0); } }
+
+  #toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(120px); transition: transform 0.3s;
+           padding: 12px 20px; border-radius: 16px; font-size: 14px; font-weight: 500; max-width: 90vw; }
+  #toast.show { transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+
+<header>
+  <h1>AUTOMATA SCAN</h1>
+  <div class="status"><div class="dot" id="dot"></div><span id="status">Fermo</span></div>
+</header>
+
+<main>
+  <div class="left">
+    <section class="glass">
+      <h2>Bring-up</h2>
+      <label for="plan">Sequenza (in recordings/)</label>
+      <input type="text" id="plan" placeholder="scan_tsp_real_bn_1.yaml" spellcheck="false">
+
+      <label>Modalità</label>
+      <div class="segmented">
+        <button id="mode-execute" class="on" onclick="setMode('execute')">Execute</button>
+        <button id="mode-plan" onclick="setMode('plan')">Plan</button>
+      </div>
+
+      <label for="speed">Velocità</label>
+      <div class="speed-row">
+        <input type="range" id="speed" min="5" max="100" step="5" value="40">
+        <span id="speed-value">40%</span>
+      </div>
+      <div class="hint">Frazione della velocità del piano (speed <span id="speed-raw">0.40</span>), anche per l'HSI.</div>
+
+      <div class="buttons">
+        <button class="btn" id="btn-start" onclick="startLaunch(false)">Avvia</button>
+        <button class="btn orange" id="btn-pause" onclick="post('/api/pause')">Pausa</button>
+        <button class="btn green" id="btn-resume" onclick="post('/api/resume')">Riprendi</button>
+        <button class="btn red" id="btn-stop" onclick="post('/api/stop')">Stop</button>
+        <button class="btn ghost" id="btn-home" onclick="post('/api/home', {speed: speed.value / 100})">Home</button>
+        <button class="btn ghost" id="btn-reset" onclick="doReset()">Reset</button>
+      </div>
+
+      <div class="row light-row">
+        <span>Luce scansione</span>
+        <label class="switch"><input type="checkbox" id="light" onchange="post('/api/light', {on: this.checked})"><span></span></label>
+      </div>
+    </section>
+
+    <section class="glass">
+      <div class="row">
+        <h2 style="margin:0">Orchestratore simulato</h2>
+        <label class="switch"><input type="checkbox" id="orch" onchange="post('/api/orchestrator', {on: this.checked})"><span></span></label>
+      </div>
+      <div class="hint">Avvia la camera app con test broker (~/mqtt_client_tutorial).</div>
+
+      <label for="artifact" style="margin-top:16px">Nome artefatto</label>
+      <input type="text" id="artifact" placeholder="object_1" spellcheck="false">
+
+      <div class="buttons">
+        <button class="btn mqtt" onclick="mqtt('scan_start')">Start scan</button>
+        <button class="btn mqtt" onclick="mqtt('hsi_start')">Start HSI</button>
+        <button class="btn ghost mqtt" onclick="mqtt('hsi_complete')">HSI measure_complete</button>
+      </div>
+      <div class="dones" id="dones"></div>
+    </section>
+  </div>
+
+  <section class="glass">
+    <div class="scan-head">
+      <h2>Scansione</h2>
+      <span class="hint" id="photos"></span>
+    </div>
+    <div class="percent" id="percent">0%</div>
+    <div class="bar"><div id="bar"></div></div>
+    <div id="view"><div class="empty" id="view-empty">Le piramidi dei waypoint compaiono con Execute.</div></div>
+  </section>
+
+  <section class="glass log-card">
+    <h2>Log</h2>
+    <div id="log"></div>
+  </section>
+</main>
+
+<div id="play">
+  <div class="glass">
+    <div class="icon"></div>
+    <h3>Premi Play sul teach pendant</h3>
+    <p>Programma External Control. Questo avviso sparisce da solo quando il robot è pronto.</p>
+  </div>
+</div>
+
+<div id="toast" class="glass"></div>
+
+<script>
+  let mode = "execute";
+  let lastLogKey = "";
+  let lastDonesKey = "";
+
+  // Remember the fields between reloads (per browser only).
+  function remember(id) {
+    const el = document.getElementById(id);
+    try { el.value = localStorage.getItem("scan_gui_" + id) || el.value; } catch (e) {}
+    el.addEventListener("input", () => { try { localStorage.setItem("scan_gui_" + id, el.value); } catch (e) {} });
+  }
+  remember("plan");
+  remember("artifact");
+  remember("speed");
+
+  const speed = document.getElementById("speed");
+  function showSpeed() {
+    document.getElementById("speed-value").textContent = speed.value + "%";
+    document.getElementById("speed-raw").textContent = (speed.value / 100).toFixed(2);
+  }
+  speed.addEventListener("input", showSpeed);
+  showSpeed();
+
+  function setMode(m) {
+    mode = m;
+    document.getElementById("mode-execute").classList.toggle("on", m === "execute");
+    document.getElementById("mode-plan").classList.toggle("on", m === "plan");
+  }
+
+  function toast(text, isError) {
+    const t = document.getElementById("toast");
+    t.textContent = text;
+    t.style.color = isError ? "#d70015" : "#1d1d1f";
+    t.classList.add("show");
+    clearTimeout(t.timer);
+    t.timer = setTimeout(() => t.classList.remove("show"), 3500);
+  }
+
+  async function post(url, body) {
+    try {
+      const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+      const data = await r.json();
+      if (!data.ok && data.message && !data.confirm) toast(data.message, true);
+      return data;
+    } catch (e) {
+      toast("GUI server non raggiungibile.", true);
+      return { ok: false };
+    }
+  }
+
+  async function startLaunch(overwrite) {
+    const body = { plan: document.getElementById("plan").value, mode: mode, speed: speed.value / 100, overwrite: overwrite };
+    const data = await post("/api/launch", body);
+    if (data.confirm && confirm(data.message)) startLaunch(true);
+  }
+
+  function doReset() {
+    if (!confirm("Reset: ferma tutto, riavvia il bring-up in Execute e porta il robot in home. Procedere?")) return;
+    post("/api/reset", { plan: document.getElementById("plan").value, speed: speed.value / 100 });
+  }
+
+  function mqtt(action) {
+    post("/api/mqtt", { action: action, name: document.getElementById("artifact").value });
+  }
+
+  function escapeHtml(s) {
+    return s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+  }
+
+  function render(s) {
+    const running = s.launch !== "fermo";
+    const execute = s.mode === "execute";
+    const dot = document.getElementById("dot");
+    let label = "Fermo", cls = "";
+    if (s.busy) { label = s.busy + " in corso…"; cls = "pause"; }
+    else if (s.launch === "in arresto") { label = "In arresto"; cls = "stop"; }
+    else if (running && s.paused) { label = "In pausa"; cls = "pause"; }
+    else if (running) { label = (execute ? "Execute" : "Plan") + " · " + s.plan; cls = "run"; }
+    document.getElementById("status").textContent = label;
+    dot.className = "dot " + cls;
+
+    const free = running && execute && !s.scan_busy && !s.hsi_busy && !s.busy;
+    document.getElementById("btn-start").disabled = running || !!s.busy;
+    document.getElementById("btn-home").disabled = !free;
+    document.getElementById("btn-reset").disabled = !!s.busy || s.launch === "in arresto";
+    const light = document.getElementById("light");
+    light.checked = s.light === true;
+    light.disabled = s.launch !== "in esecuzione";
+    document.getElementById("play").classList.toggle("show", s.need_play);
+    document.getElementById("btn-stop").disabled = s.launch !== "in esecuzione";
+    document.getElementById("btn-pause").disabled = !(running && execute && !s.paused);
+    document.getElementById("btn-resume").disabled = !(running && execute && s.paused);
+    document.getElementById("orch").checked = s.orchestrator;
+    document.querySelectorAll(".mqtt").forEach(b => b.disabled = !s.orchestrator);
+
+    const pct = s.photo_total > 0 ? Math.round(100 * s.photo_done / s.photo_total) : 0;
+    document.getElementById("percent").textContent = pct + "%";
+    document.getElementById("bar").style.width = pct + "%";
+    document.getElementById("photos").textContent = s.photo_total > 0 ? "Foto " + s.photo_done + " / " + s.photo_total : "";
+
+    const logKey = s.log.length + "|" + (s.log.length ? s.log[s.log.length - 1].time + s.log[s.log.length - 1].text : "");
+    if (logKey !== lastLogKey) {
+      lastLogKey = logKey;
+      const box = document.getElementById("log");
+      const atBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
+      box.innerHTML = s.log.map(l => '<div class="' + l.level + '"><span class="t">' + l.time + "</span>" + escapeHtml(l.text) + "</div>").join("");
+      if (atBottom) box.scrollTop = box.scrollHeight;
+    }
+
+    const donesKey = s.dones.length + "|" + (s.dones.length ? s.dones[s.dones.length - 1].time : "");
+    if (donesKey !== lastDonesKey) {
+      lastDonesKey = donesKey;
+      document.getElementById("dones").innerHTML = s.dones.slice(-4).reverse().map(d =>
+        '<div class="done ' + d.level + '"><small>' + d.time + "</small>" + escapeHtml(d.message) + "</div>").join("");
+    }
+
+    if (window.updatePyramids) window.updatePyramids(s.plan + "|" + s.waypoints.length, s.waypoints, s.center, s.reached);
+  }
+
+  async function poll() {
+    try {
+      const r = await fetch("/api/state");
+      render(await r.json());
+    } catch (e) {
+      document.getElementById("status").textContent = "GUI server spento";
+      document.getElementById("dot").className = "dot stop";
+    }
+    setTimeout(poll, 700);
+  }
+  poll();
+</script>
+
+<script type="importmap">
+{ "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+  import * as THREE from "three";
+  import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+  const view = document.getElementById("view");
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(window.devicePixelRatio);
+  view.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.01, 10);
+  camera.up.set(0, 0, 1);   // world frame: Z up
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+
+  const GREY = new THREE.Color(0x8e8e93);
+  const GREEN = new THREE.Color(0x30d158);
+
+  // Camera pyramid in the waypoint frame: apex at the lens, optical axis = +Y.
+  const L = 0.035, W = 0.016, H = 0.012;
+  const corners = [[-W, L, -H], [W, L, -H], [W, L, H], [-W, L, H]];
+  const lines = [];
+  for (let i = 0; i < 4; i++) {
+    const a = corners[i], b = corners[(i + 1) % 4];
+    lines.push(0, 0, 0, ...a, ...a, ...b);
+  }
+  const edgeGeometry = new THREE.BufferGeometry();
+  edgeGeometry.setAttribute("position", new THREE.Float32BufferAttribute(lines, 3));
+  const faceGeometry = new THREE.BufferGeometry();
+  faceGeometry.setAttribute("position", new THREE.Float32BufferAttribute(
+    [...corners[0], ...corners[1], ...corners[2], ...corners[0], ...corners[2], ...corners[3]], 3));
+
+  let group = null;
+  let currentKey = "";
+  let pyramids = [];
+
+  window.updatePyramids = function (key, waypoints, centerXyz, reached) {
+    if (key !== currentKey) {
+      currentKey = key;
+      if (group) scene.remove(group);
+      group = new THREE.Group();
+      pyramids = [];
+      document.getElementById("view-empty").style.display = waypoints.length ? "none" : "flex";
+      if (waypoints.length) {
+        const center = new THREE.Vector3(centerXyz[0], centerXyz[1], centerXyz[2]);
+        waypoints.forEach(w => {
+          const edges = new THREE.LineSegments(edgeGeometry, new THREE.LineBasicMaterial({ color: GREY }));
+          const face = new THREE.Mesh(faceGeometry, new THREE.MeshBasicMaterial({
+            color: GREEN, transparent: true, opacity: 0.45, side: THREE.DoubleSide, visible: false }));
+          const p = new THREE.Group();
+          p.add(edges, face);
+          p.position.set(w[0], w[1], w[2]);
+          p.quaternion.set(w[3], w[4], w[5], w[6]);
+          group.add(p);
+          pyramids.push({ edges: edges, face: face });
+        });
+        // Platform disk: the scan center is on its top face.
+        const plate = new THREE.Mesh(new THREE.CircleGeometry(0.15, 64),
+          new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6 }));
+        plate.position.copy(center);
+        group.add(plate);
+        controls.target.copy(center);
+        camera.position.set(center.x + 0.55, center.y - 0.55, center.z + 0.4);
+      }
+      scene.add(group);
+    }
+    const done = new Set(reached);
+    pyramids.forEach((p, i) => {
+      p.edges.material.color.copy(done.has(i) ? GREEN : GREY);
+      p.face.material.visible = done.has(i);
+    });
+  };
+
+  function resize() {
+    const w = view.clientWidth, h = view.clientHeight;
+    renderer.setSize(w, h);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  (function loop() {
+    controls.update();
+    renderer.render(scene, camera);
+    requestAnimationFrame(loop);
+  })();
+</script>
+</body>
+</html>

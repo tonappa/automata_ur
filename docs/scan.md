@@ -82,7 +82,9 @@ TCP, base pose, calibration or `trajectory_scaling_factor`.
 If any check fails it lists the reasons and exits: plan again. Otherwise it
 waits for objects on `/scan3d/start`. If the robot is not in the start pose of
 the plan, it goes there first (Pilz PTP, then OMPL). `speed:=` (≤ 1.0) slows the
-saved motions down without changing their path. RViz shows a camera frustum on
+saved motions down without changing their path: the times are divided by
+`speed`, so velocities scale with `speed` and accelerations with `speed²`
+(at 0.5 a quarter of the planned ones). It is read once at startup. RViz shows a camera frustum on
 every waypoint: gray = to do, green = done.
 
 More on the method, the timing of each phase and all the runs:
@@ -98,8 +100,8 @@ planning, execution, photos) is the same.
 |---|---|---|
 | `waypoints_file` | `""` | path of `scan_waypoints_blue_noise.yaml` |
 | points from | `num_rings`, `points_per_ring`, `equator_exclusion_*`, `stagger_rings`, `adaptive_rings` | `relaxed_blue_noise.py` (these parameters are ignored) |
-| layout | horizontal rings, pole to equator | 2 poles, 15 points just above the equator, 73 spread evenly by repulsion |
-| real robot plan | `recordings/scan_tsp_real_v3.yaml` | a new file, e.g. `recordings/scan_tsp_real_bn.yaml` |
+| layout | horizontal rings, pole to equator | 2 poles, 20 points just above the equator, 118 spread evenly by repulsion (140) |
+| real robot plan | `recordings/scan_tsp_real_v3.yaml` | `recordings/scan_tsp_real_bn_1.yaml` |
 
 Two different files are involved with blue noise: the **points**
 (`ur_automata_bringup/config/scan_waypoints_blue_noise.yaml`, where to look,
@@ -108,7 +110,7 @@ written by `mode:=plan`).
 
 The plan stores its waypoints. Execute compares them with the ones of the
 current config and refuses the plan when they differ (e.g.
-`waypoint: 91 nel piano, 90 ora`): **execute a plan with the same
+`waypoint: 91 nel piano, 140 ora`): **execute a plan with the same
 `waypoints_file` it was planned with**.
 
 ### Rings (the usual layout)
@@ -144,8 +146,8 @@ To plan the rings again: robot in `home`, then
 
    It writes the unit directions from the center to
    `ur_automata_bringup/config/scan_waypoints_blue_noise.yaml` and shows a 3D
-   plot. Settings at the top of the script: `TOTAL_POINTS` (90),
-   `EQUATOR_POINTS` (15), `EQUATOR_ELEVATION_DEG` (1°), `ITERATIONS` (100);
+   plot. Settings at the top of the script: `TOTAL_POINTS` (140),
+   `EQUATOR_POINTS` (20), `EQUATOR_ELEVATION_DEG` (1°), `ITERATIONS` (100);
    seed 42, so the same settings give the same points.
 
 2. **Config** (`automata_config.yaml`), then rebuild `ur_automata_bringup` as above:
@@ -160,17 +162,26 @@ To plan the rings again: robot in `home`, then
 3. **Plan** (container, robot in `home`, it does not move):
 
    ```bash
-   ros2 launch ur_automata_bringup ur_automata_bringup.launch.py mode:=plan plan_file:=/home/ros/ur/recordings/scan_tsp_real_bn.yaml
+   ros2 launch ur_automata_bringup ur_automata_bringup.launch.py mode:=plan plan_file:=/home/ros/ur/recordings/scan_tsp_real_bn_<n>.yaml
    ```
 
    In the summary check `Candidati: … su N waypoint raggiungibili (… vista
-   coperta, … irraggiungibili)` and the motion time, then Ctrl+C.
+   coperta, … irraggiungibili)` and the motion time, then Ctrl+C. Use a new
+   name: `scan_tsp_real_bn_1.yaml` is the plan in use.
 
 4. **Execute**, with the same config, then **Play** and the start as for the rings:
 
    ```bash
-   ros2 launch ur_automata_bringup ur_automata_bringup.launch.py plan_file:=/home/ros/ur/recordings/scan_tsp_real_bn.yaml
+   ros2 launch ur_automata_bringup ur_automata_bringup.launch.py plan_file:=/home/ros/ur/recordings/scan_tsp_real_bn_1.yaml speed:=0.4
    ```
+
+   (with a space before `speed:=`: glued to the file name it becomes part of
+   the path and the plan is not found.)
+
+**The real-robot blue-noise plan** `scan_tsp_real_bn_1.yaml` (2026-10-21,
+order `alternate`): 128 of 140 waypoints (12 dropped for line of sight or no
+IK), 124.5 s of motion at speed 1.0, 10 min of planning. All 129 motions are
+Pilz PTP, no OMPL segment (`metrics.ompl_segments: 0`).
 
 How the node uses the file: every direction becomes
 `center + radius × direction` in `planning.global_frame` (`world`, the robot
@@ -180,7 +191,8 @@ upper hemisphere and `hemisphere` still applies.
 
 **The equator.** `center` is the top face of the disk: from a point exactly on
 the equator the line of sight to the center grazes that face and the waypoint
-is dropped (`vista coperta da 'platform'`, 14 of 15 at 0°). The script raises
+is dropped (`vista coperta da 'platform'`, 14 of 15 at 0° with the earlier 15
+equator points). The script raises
 the equator by `EQUATOR_ELEVATION_DEG`: at 1° two points (azimuth 120° and 144°,
 stem side) are still dropped, from 2.4° all 15 pass. With 1° the plan drops 5
 points for line of sight (those 2 plus 3 lower points really hidden by the

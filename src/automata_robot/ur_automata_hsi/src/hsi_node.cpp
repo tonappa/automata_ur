@@ -81,6 +81,7 @@ int main(int argc, char ** argv)
   node->declare_parameter<std::string>("planning_group",    "ur_manipulator");
   node->declare_parameter<std::string>("end_effector_link", "ee_automata_tcp");   // IK tip (camera TCP)
   node->declare_parameter<std::string>("hsi_link",          "ee_automata_hsi");
+  node->declare_parameter<std::string>("pose_link",         "ee_automata_hsi_optical");   // pose sent on acquire_topic
   node->declare_parameter<std::string>("global_frame",      "world");
   node->declare_parameter<std::string>("home_pose_name",    "home");
   node->declare_parameter<std::vector<double>>("scan_center", {0.0, 0.0, 0.0});
@@ -99,6 +100,7 @@ int main(int argc, char ** argv)
   const std::string planning_group = node->get_parameter("planning_group").as_string();
   const std::string ee_link        = node->get_parameter("end_effector_link").as_string();
   const std::string hsi_link       = node->get_parameter("hsi_link").as_string();
+  const std::string pose_link      = node->get_parameter("pose_link").as_string();
   const std::string home_pose_name = node->get_parameter("home_pose_name").as_string();
   const std::vector<double> center = node->get_parameter("scan_center").as_double_array();
   const double distance            = node->get_parameter("distance").as_double();
@@ -140,8 +142,9 @@ int main(int argc, char ** argv)
 
   const moveit::core::RobotModelConstPtr model = move_group.getRobotModel();
   const moveit::core::JointModelGroup * jmg = model->getJointModelGroup(planning_group);
-  if (!model->hasLinkModel(hsi_link) || !model->hasLinkModel(ee_link)) {
-    std::fprintf(stderr, "Link %s o %s assente nel modello del robot.\n", hsi_link.c_str(), ee_link.c_str());
+  if (!model->hasLinkModel(hsi_link) || !model->hasLinkModel(ee_link) || !model->hasLinkModel(pose_link)) {
+    std::fprintf(stderr, "Link %s, %s o %s assente nel modello del robot.\n", hsi_link.c_str(), ee_link.c_str(),
+                 pose_link.c_str());
     rclcpp::shutdown();
     spinner.join();
     return 1;
@@ -290,7 +293,7 @@ int main(int argc, char ** argv)
     if (ok) {
       moveit::core::RobotStatePtr at_ptr = move_group.getCurrentState(5.0);
       Eigen::Isometry3d hsi = Eigen::Isometry3d::Identity();
-      if (at_ptr) hsi = at_ptr->getGlobalLinkTransform(hsi_link);
+      if (at_ptr) hsi = at_ptr->getGlobalLinkTransform(pose_link);
       const Eigen::Quaterniond q(hsi.linear());
       {
         std::lock_guard<std::mutex> lock(g_mutex);

@@ -148,4 +148,13 @@
   </joint>
   <link name="ee_automata_hsi"/>
 
+<!-- Hyperspectral sensor rotated -90 degrees around the X-axis -->
+
+  <joint name="ee_automata_hsi_optical_joint" type="fixed">
+    <origin xyz="0 0 0" rpy="${-pi/2} 0 0"/>
+    <parent link="ee_automata_hsi"/>
+    <child link="ee_automata_hsi_optical"/>
+  </joint>
+  <link name="ee_automata_hsi_optical"/>
+
 </robot>

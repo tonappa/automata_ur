@@ -37,14 +37,15 @@ flowchart LR
 | MQTT topic | ROS topic | Direction | Message |
 |---|---|---|---|
 | `automata/scan3d/start` | `/scan3d/start` | orchestrator → robot | object name, e.g. `object_1` |
-| `vimbax/commands` | `/scan3d/acquire` | robot → camera | `acquire: object_1; camera pose: [x, y, z, qx, qy, qz, qw]; waypoint_5; exposure_us: 8000` |
+| `vimbax/commands` | `/scan3d/acquire` | robot → camera | `acquire: object_1; camera pose: [x, y, z, qx, qy, qz, qw]; waypoint_5` |
 | `vimbax/status` | `/scan3d/status` | camera → robot | JSON `{"state": "...", "object": "object_1", "waypoint": 5, "timestamp": ...}` |
 | `automata/scan3d/done` | `/scan3d/done` | robot → orchestrator | `scan3D object_1`, or `scan3D object_1 ERROR` if the scan stopped |
 
 - **Camera pose**: position (m) and orientation (quaternion x, y, z, w) of
   `ee_optical_frame` (camera optical frame, optical axis **Z**) in the `world`
   frame, read from the robot when it stops on the waypoint.
-- **Exposure**: `exposure_us`, fixed at 8000 µs for now.
+- **Exposure**: not sent for now (`exposure_us` is commented out in
+  `scan_tsp_node.cpp`): the camera app uses its own setting.
 - **Waypoint number**: 1 at the north pole … N at the south pole, from the top
   down (ring by ring with the rings layout), counterclockwise from +X at the
   same height, counting only the waypoints of the plan. The robot visits them in the planned order, so the numbers arrive out
@@ -64,8 +65,8 @@ flowchart LR
 | `hsi/status` | `/hsi/status` | HSI app → robot | JSON `{"state": "...", "object": "object_1", "timestamp": ...}` |
 | `automata/hsi/done` | `/hsi/done` | robot → orchestrator | `hsi object_1`, or `hsi object_1 ERROR` |
 
-- **HSI pose**: frame `ee_automata_hsi` in `world` (m, quaternion x, y, z, w),
-  viewing axis = Y. It is 30 cm above the plate center, looking down.
+- **HSI pose**: frame `ee_automata_hsi_optical` (`hsi.pose_link`) in `world`
+  (m, quaternion x, y, z, w), viewing axis = Z. It is 30 cm above the plate center, looking down.
 - The measurement starts **only with the robot in `home`** (that is, after the
   `done` of the 3D scan); otherwise the answer is `hsi object_1 ERROR` at once.
 - **done** is sent after the robot is back in `home`.

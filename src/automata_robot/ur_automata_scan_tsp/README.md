@@ -142,7 +142,7 @@ launcher, by hand when this launch file is used on its own):
 | topic (default) | direction | payload |
 |---|---|---|
 | `/scan3d/start` | in | object name, e.g. `object_3`: starts a scan |
-| `/scan3d/acquire` | out | `acquire: object_3; camera pose: [x, y, z, qx, qy, qz, qw]; waypoint_5; exposure_us: 8000` |
+| `/scan3d/acquire` | out | `acquire: object_3; camera pose: [x, y, z, qx, qy, qz, qw]; waypoint_5` |
 | `/scan3d/status` | in | camera state (JSON): `measure_complete` with the same object and waypoint → next waypoint |
 | `/scan3d/done` | out | `scan3D object_3` at the end (`scan3D object_3 ERROR` if interrupted) |
 

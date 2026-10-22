@@ -38,6 +38,7 @@ def generate_launch_description():
                 "home_pose_name":    p["home_pose_name"],
                 "scan_center":       [float(v) for v in s["center"]],
                 "hsi_link":          h["link"],
+                "pose_link":         h["pose_link"],
                 "distance":          float(h["distance"]),
                 "trajectory_scaling_factor": float(p["trajectory_scaling_factor"]),
                 "speed":             ParameterValue(LaunchConfiguration("speed"), value_type=float),

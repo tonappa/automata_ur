@@ -201,6 +201,11 @@ mosquitto_pub -t 'automata/hsi/start' -q 1 -m 'object_1'
 mosquitto_pub -t 'hsi/status' -m '{"state": "measure_complete", "object": "object_1"}'
 ```
 
+**Or with the operator GUI** (host): `python3 ~/ur/gui/scan_gui.py`, then
+<http://localhost:8080>. It starts the bring-up, shows a popup until Play is
+pressed, sends the orchestrator messages and shows the progress of the scan:
+[docs/gui.md](docs/gui.md).
+
 > ⚠️ **First time on a real robot:** keep the emergency stop within reach, set
 > the speed slider on the pendant to 20–30 % and check in RViz that the scene
 > (table, platform, object) matches the real cell.
@@ -212,6 +217,7 @@ All `ros2` commands run in the container. A second shell in the same container:
 
 | I want to… | Command |
 |---|---|
+| do everything from a web page | `python3 ~/ur/gui/scan_gui.py` on the host, then <http://localhost:8080> ([docs/gui.md](docs/gui.md)) |
 | run experiments (default plan, speed 0.4) | `ros2 launch ur_automata_bringup ur_automata_bringup.launch.py` |
 | run slower or faster (scan and HSI) | `… ur_automata_bringup.launch.py speed:=0.5` (max 1.0 = as planned) |
 | execute another plan | `… ur_automata_bringup.launch.py plan_file:=/home/ros/ur/recordings/<plan>.yaml` |
@@ -254,7 +260,8 @@ Details: [docs/configuration.md](docs/configuration.md).
 automata_ur/
 ├── docker/ · docker-compose.yaml · run.sh    Docker image and container
 ├── start_ursim_seccomp.sh                     URSim simulator (host)
-├── recordings/                                saved scan plans (scan_tsp_real_v3.yaml = real robot, rings)
+├── recordings/                                saved scan plans (real robot: scan_tsp_real_v3.yaml rings, scan_tsp_real_bn_1.yaml blue noise)
+├── gui/                                       operator web GUI (host): scan_gui.py + index.html
 ├── docs/                                      detailed documentation
 └── src/
     ├── automata_robot/
@@ -279,6 +286,7 @@ automata_ur/
 | [docs/mqtt.md](docs/mqtt.md) | MQTT topics and messages, camera and HSI apps, orchestrator rules |
 | [docs/scan.md](docs/scan.md) | how the scan is planned, all scan parameters, scene, measured results |
 | [docs/configuration.md](docs/configuration.md) | config file, launch arguments, what to rebuild after a change |
+| [docs/gui.md](docs/gui.md) | the operator GUI: start, Play popup, pause, reset, simulated orchestrator, 3D progress |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | known problems and fixes |
 | [ur_automata_scan_tsp/README.md](src/automata_robot/ur_automata_scan_tsp/README.md) | the TSP planning method in depth |
 | [ur_automata_hsi/README.md](src/automata_robot/ur_automata_hsi/README.md) | the hyperspectral measurement: geometry, rules, usage |
@@ -291,7 +299,9 @@ automata_ur/
   (ready / scanning / error) is not there yet. Send one command at a time and
   wait for its `done`.
 - The HSI app is in development: its messages are simulated by hand for now.
-- *Play* on the teach pendant is always manual.
+- *Play* on the teach pendant is always manual (the GUI shows a popup until it is pressed).
+- On the real robot some scan motions vibrate; the cause is still being
+  investigated ([troubleshooting](docs/troubleshooting.md#motion-vibrations)).
 
 ## Built with
 

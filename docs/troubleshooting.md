@@ -20,6 +20,8 @@
 | `Action client not connected to action server: scaled_joint_trajectory_controller/...` | the controller is not active: check Play, then the controller list (see [real_robot.md](real_robot.md)). If it is not even loaded, the controllers file and the driver are out of sync: `ur_automata_controllers.yaml` must contain every controller of the driver's `ur_controllers.yaml` |
 | `Undefined parameters [ur_type]` from xacro | the URDF must pass `ur_type` to the driver's `ur_ros2_control` macro (driver ≥ upstream e9ac441) |
 | `Can't accept new action goals. Controller is not running` | the program on the controller is not running: Play |
+| `State tolerances failed ... Position Error: 0.20` then `Aborted due to state tolerance violation` (driver log) | a motion was sent before Play: the robot did not move and the error grew to the 0.2 rad limit. Press Play first (the GUI shows a popup) |
+| The robot vibrates during some scan motions | open: see [Motion vibrations](#motion-vibrations) |
 | Plausible trajectories but wrong positions | `ur_type` or the calibration differ between driver and MoveIt, or the calibration file is missing on the real robot |
 | `ur_calibration` loops on `Stream is invalid` | the driver is older than the `ur_calibration` fix: keep the submodule at the pinned commit |
 
@@ -36,12 +38,13 @@
 | Symptom | Cause / fix |
 |---|---|
 | `Piano NON riutilizzabile` and the scan node exits | the cell changed since the plan was made (it lists what): fix it or plan again with `mode:=plan` |
-| `waypoint: 91 nel piano, 90 ora` (or `… waypoint in posizione diversa`) | the plan was made with the other waypoint layout: set `scan.waypoints_file` as when it was planned (`""` for the rings, e.g. `scan_tsp_real_v3.yaml`), rebuild `ur_automata_bringup` ([scan.md](scan.md#waypoint-layouts-rings-or-blue-noise)) |
+| `waypoint: 91 nel piano, 140 ora` (or `… waypoint in posizione diversa`) | the plan was made with the other waypoint layout: set `scan.waypoints_file` as when it was planned (`""` for the rings, e.g. `scan_tsp_real_v3.yaml`), rebuild `ur_automata_bringup` ([scan.md](scan.md#waypoint-layouts-rings-or-blue-noise)) |
 | `waypoints file ...` and the scan node exits | `scan.waypoints_file` does not exist or is not a `points:` list: path as seen in the container (`/home/ros/ur/...`), run `relaxed_blue_noise.py` again |
 | The scan stays on a waypoint | no `measure_complete` from the camera: is the camera app running and `ready`? Is Mosquitto up? Watch with `mosquitto_sub -t 'vimbax/#' -v` |
 | `Nessuno ascolta su /scan3d/light` and the lights stay off | `ur_io_ros2_manager` is not running, or the topic names in `scan3d.light_topic` and in its `config.yaml` differ |
 | A start message does nothing | a scan is already running (start ignored), or the name is only a number / `true` (the bridge turns it into another type) |
 | A scan starts by itself when the launch starts | the orchestrator sent `start` with the retain flag: clear it with `mosquitto_pub -t 'automata/scan3d/start' -r -n` |
+| `speed:=` seems ignored, or the plan is not found | a space is missing before `speed:=`: glued to `plan_file` it becomes part of the path |
 | `mode:=plan needs plan_file:=...` | intended: give a new file name so the working plan is not overwritten |
 | `No kinematics solver instantiated for group ur_manipulator` | a hand-written node did not load `kinematics.yaml` under `robot_description_kinematics` |
 | Many waypoints fail IK | `radius` too large or `center` too far from the base |
@@ -59,6 +62,51 @@
 | The robot stays above the object | no `measure_complete` with the same object on `hsi/status`: the HSI app is not answering (for now answer by hand, see [mqtt.md](mqtt.md)) or `hsi.wait_for_hsi: false` for tests |
 | `Start HSI ... ignorato: misura in corso` | a measurement is already running: wait for its `done` |
 | The HSI node does not start | it starts with the scan, after the scene: needs `use_moveit`, `use_scene` and `use_hsi` true |
+
+## Operator GUI
+
+| Symptom | Cause / fix |
+|---|---|
+| `Scrivi il nome della sequenza` | the field is empty: the grey text is only an example |
+| `Nome della sequenza non valido` | spaces or other characters: only letters, digits, `_ . -` |
+| The robot is slower than the slider | the speed is read only at **Avvia**: Stop, set the slider, Avvia again. Check also the speed slider on the pendant (100 %) |
+| The Play popup never appears | the GUI server is older than the change (restart it), or the bring-up is in Plan mode |
+| The 3D view stays empty | Plan mode, or no internet (three.js comes from a CDN) |
+| `Container ur_container non avviato` | `./run.sh run` first |
+| What did the launch print? | `log/scan_gui_launch.log` (overwritten at every Avvia) |
+
+## Motion vibrations
+
+Some motions of the scan vibrate on the real robot. Still open; what is known
+(2026-10-22):
+
+- **Not OMPL**: the plan in use (`scan_tsp_real_bn_1.yaml`) has only Pilz PTP
+  motions (`metrics.ompl_segments: 0`).
+- **Not the payload**: payload and center of gravity set on the pendant, no
+  change.
+- **No timing problem**: no `Overrun` or `fresh data` warnings in the
+  `ros2_control_node` logs.
+- **Pilz profile**: PTP has trapezoidal velocity profiles with no jerk limit;
+  108 of 129 motions are short and switch from +a to −a in one 0.1 s sample.
+  No jerk limit is active today: `max_jerk` is only in the driver's
+  `ur_moveit_config` (not loaded by this workspace), and Pilz ignores it
+  anyway; only a Ruckig smoothing step would use it.
+- **Driver servoj**: `servoj_gain` 2000 and `servoj_lookahead_time` 0.03 s
+  are fixed in the driver's `ur.ros2_control.xacro`. The driver docs say a
+  high gain can cause vibrations and a longer lookahead (up to 0.2 s) gives
+  smoother motion.
+
+Next steps, in this order:
+
+1. Same plan at half the usual `speed:=` (a quarter of the acceleration). Much
+   less vibration → the profile: add Ruckig smoothing with a `max_jerk` in
+   `ur_automata_moveit_config/config/joint_limits.yaml` and plan again. Same
+   vibration → step 2.
+2. Higher `servoj_lookahead_time` (0.1 s) and lower `servoj_gain`, through a
+   copy of the driver's `ur_ros2_control` macro in `ur_automata_description`
+   (the driver is read-only).
+3. If it still vibrates: a slow motion from the pendant alone, to separate
+   ROS from the robot or the tool mounting.
 
 ## Display
 
