@@ -68,12 +68,12 @@ longer matches the config.)
 ros2 launch ur_automata_bringup ur_automata_bringup.launch.py plan_file:=/home/ros/ur/recordings/scan_tsp_ursim.yaml
 ```
 
-Press **Play** in PolyScope, then start a scan as in the README
-(`mosquitto_pub -t 'automata/scan3d/start' -q 1 -m 'object_1'`).
+Press **Play** in PolyScope, wait for `Stato: ready`, then start a scan with
+the `scan_3d` event of the README.
 
-The HSI measurement works in URSim as well and needs no plan: after the scan
-`done`, `mosquitto_pub -t 'automata/hsi/start' -q 1 -m 'object_1'` and answer
-by hand on `hsi/status` (see [mqtt.md](mqtt.md)).
+The HSI measurement works in URSim as well and needs no plan: when the robot
+is `ready` again send the `scan_hsi` event and answer by hand on `hsi/status`
+(see [mqtt.md](mqtt.md)).
 
 Quick check without scanning: `use_scan:=false`, then in RViz drag the
 interactive marker, *Plan*, *Execute*: the arm moves in PolyScope too.

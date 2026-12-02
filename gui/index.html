@@ -189,17 +189,17 @@
         <h2 style="margin:0">Orchestratore simulato</h2>
         <label class="switch"><input type="checkbox" id="orch" onchange="post('/api/orchestrator', {on: this.checked})"><span></span></label>
       </div>
-      <div class="hint">Avvia la camera app con test broker (~/mqtt_client_tutorial).</div>
+      <div class="hint">Avvia il broker MQTT di test (~/mqtt_client_tutorial). La camera app va avviata a parte.</div>
 
       <label for="artifact" style="margin-top:16px">Nome artefatto</label>
-      <input type="text" id="artifact" placeholder="object_1" spellcheck="false">
+      <input type="text" id="artifact" placeholder="object_001" spellcheck="false">
 
       <div class="buttons">
         <button class="btn mqtt" onclick="mqtt('scan_start')">Start scan</button>
         <button class="btn mqtt" onclick="mqtt('hsi_start')">Start HSI</button>
         <button class="btn ghost mqtt" onclick="mqtt('hsi_complete')">HSI measure_complete</button>
       </div>
-      <div class="dones" id="dones"></div>
+      <div class="dones"><div class="done" id="robot-state"></div></div>
     </section>
   </div>
 
@@ -232,7 +232,6 @@
 <script>
   let mode = "execute";
   let lastLogKey = "";
-  let lastDonesKey = "";
 
   // Remember the fields between reloads (per browser only).
   function remember(id) {
@@ -338,12 +337,9 @@
       if (atBottom) box.scrollTop = box.scrollHeight;
     }
 
-    const donesKey = s.dones.length + "|" + (s.dones.length ? s.dones[s.dones.length - 1].time : "");
-    if (donesKey !== lastDonesKey) {
-      lastDonesKey = donesKey;
-      document.getElementById("dones").innerHTML = s.dones.slice(-4).reverse().map(d =>
-        '<div class="done ' + d.level + '"><small>' + d.time + "</small>" + escapeHtml(d.message) + "</div>").join("");
-    }
+    const robotState = document.getElementById("robot-state");
+    robotState.textContent = "Stato robot: " + (s.robot_state || "nessun messaggio (non pronto)");
+    robotState.className = "done" + (s.robot_state ? "" : " error");
 
     if (window.updatePyramids) window.updatePyramids(s.plan + "|" + s.waypoints.length, s.waypoints, s.center, s.reached);
   }

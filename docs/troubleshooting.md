@@ -42,8 +42,9 @@
 | `waypoints file ...` and the scan node exits | `scan.waypoints_file` does not exist or is not a `points:` list: path as seen in the container (`/home/ros/ur/...`), run `relaxed_blue_noise.py` again |
 | The scan stays on a waypoint | no `measure_complete` from the camera: is the camera app running and `ready`? Is Mosquitto up? Watch with `mosquitto_sub -t 'vimbax/#' -v` |
 | `Nessuno ascolta su /scan3d/light` and the lights stay off | `ur_io_ros2_manager` is not running, or the topic names in `scan3d.light_topic` and in its `config.yaml` differ |
-| A start message does nothing | a scan is already running (start ignored), or the name is only a number / `true` (the bridge turns it into another type) |
-| A scan starts by itself when the launch starts | the orchestrator sent `start` with the retain flag: clear it with `mosquitto_pub -t 'automata/scan3d/start' -r -n` |
+| An event does nothing | the robot is not `ready` or a task is running: the log of `orchestrator_interface` says `Evento ... ignorato` with the reason (not in `home`, Play not pressed, a node not waiting yet, invalid `object_id`) |
+| No state on `automata/subsystem/robot_second/status` | the robot is not ready: see `Stato: non pronto (...)` in the log. After an interrupted scan bring the robot back to `home` (GUI: **Home** or **Reset**) |
+| A scan starts by itself when the robot becomes ready | the orchestrator sent the event with the retain flag: clear it with `mosquitto_pub -t 'automata/subsystem/robot_second/event' -r -n` |
 | `speed:=` seems ignored, or the plan is not found | a space is missing before `speed:=`: glued to `plan_file` it becomes part of the path |
 | `mode:=plan needs plan_file:=...` | intended: give a new file name so the working plan is not overwritten |
 | `No kinematics solver instantiated for group ur_manipulator` | a hand-written node did not load `kinematics.yaml` under `robot_description_kinematics` |
@@ -57,10 +58,10 @@
 
 | Symptom | Cause / fix |
 |---|---|
-| `Il robot non e' in 'home' ... misura rifiutata` and `hsi object_1 ERROR` | intended: the HSI starts only from `home` (within 0.02 rad). Wait for the `done` of the scan, or bring the robot home |
+| `Il robot non e' in 'home' ... misura rifiutata` and `hsi object_1 ERROR` | only with a start sent by hand on `/hsi/start`: the HSI starts only from `home` (within 0.02 rad). Events of the orchestrator are accepted only when the robot is `ready` |
 | `Nessuna configurazione senza collisioni a 0.30 m sopra il centro` | no collision-free arm pose above the object: check the scene, `hsi.distance`, and the ceiling `scan.walls.top_z` (a planning limit, not a real obstacle) |
 | The robot stays above the object | no `measure_complete` with the same object on `hsi/status`: the HSI app is not answering (for now answer by hand, see [mqtt.md](mqtt.md)) or `hsi.wait_for_hsi: false` for tests |
-| `Start HSI ... ignorato: misura in corso` | a measurement is already running: wait for its `done` |
+| `Start HSI ... ignorato: misura in corso` | a measurement is already running: wait for the `ready` state |
 | The HSI node does not start | it starts with the scan, after the scene: needs `use_moveit`, `use_scene` and `use_hsi` true |
 
 ## Operator GUI

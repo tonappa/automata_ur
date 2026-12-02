@@ -37,9 +37,10 @@ everything is in one column.
 3. When the popup **Premi Play sul teach pendant** appears, press Play on the
    External Control program; the popup closes by itself.
 4. Wait for `In attesa dell'oggetto` in the log.
-5. Switch the **Simulated orchestrator** on (it starts the camera app), write
-   the artifact name, press **Start scan**.
-6. After the scan `done`: **Start HSI**, then **HSI measure_complete** when the
+5. Switch the **Simulated orchestrator** on (it starts the test broker), start
+   the camera app in a terminal (see [mqtt.md](mqtt.md#camera-app)), wait for
+   `Stato robot: ready`, write the artifact name, press **Start scan**.
+6. When the state is `ready` again: **Start HSI**, then **HSI measure_complete** when the
    robot is above the object.
 
 ## Controls
@@ -55,12 +56,15 @@ everything is in one column.
 | Home | MoveGroup action to the SRDF `home` pose (Pilz PTP, OMPL as fallback) at the slider speed; only when no scan or HSI is running |
 | Reset | stop, start again in Execute with the sequence of the field, wait for the scan node, Play popup, then Home. Use it when a run was interrupted with the robot away from home |
 | Scan light | `ros2 topic pub --once /scan3d/light std_msgs/msg/Bool` |
-| Simulated orchestrator | starts `~/venvs/vimbax/bin/python mqtt_client.py --test-with-broker` in `~/mqtt_client_tutorial` (it brings its own broker on port 1883) |
-| Start scan / Start HSI | `mosquitto_pub -q 1` on `automata/scan3d/start` / `automata/hsi/start` with the artifact name |
+| Simulated orchestrator | starts `~/venvs/vimbax/bin/python mqtt_client.py --test-with-broker` in `~/mqtt_client_tutorial`: a test broker on port 1883 and a generic client. It does **not** answer the photo requests: the camera app (`vimbax_mqtt_app.py`) is started by hand |
+| Start scan / Start HSI | `mosquitto_pub -q 1` on `automata/subsystem/robot_second/event`: `{"event":"scan_3d"}` / `{"event":"scan_hsi"}` with `source`, `timestamp` (UTC) and the artifact name as `object_id` |
 | HSI measure_complete | `hsi/status` with `{"state": "measure_complete", "object": "<name>"}` |
 
-The last `done` messages (`automata/scan3d/done`, `automata/hsi/done`) are
-shown under the orchestrator buttons.
+Under the orchestrator buttons the page shows the last state received on
+`automata/subsystem/robot_second/status` (`ready`, `scanning_3d`,
+`scanning_hsi`), or `nessun messaggio (non pronto)` when none arrived in the
+last 5 s. An event sent while the robot is not `ready` is ignored: the reason
+is in the log (`Evento ... ignorato`).
 
 ## Play popup
 

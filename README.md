@@ -26,10 +26,13 @@
 3. On every waypoint the robot **stops, asks the camera for a photo** and sends
    it the exact camera pose; it moves on when the camera says the photo is done.
 4. At the end the robot goes back to `home`, switches the lights off and tells
-   the orchestrator the scan is **done**.
+   the orchestrator it is **ready** again.
 5. On a second request the robot places the **hyperspectral sensor (HSI)**
    30 cm above the object, waits for the HSI measurement, goes back home and
-   reports **done** again.
+   is **ready** again.
+
+The robot sends its state (`ready`, `scanning_3d`, `scanning_hsi`) to the
+orchestrator every 2 s.
 
 Highlights:
 
@@ -55,6 +58,7 @@ flowchart LR
 
     subgraph DOCKER["🐳 Docker container — ROS 2 Jazzy"]
         BRIDGE["mqtt_client<br/>bridge"]
+        ORCI["orchestrator_interface"]
         SCAN["scan_tsp_node<br/>(plan / execute)"]
         HSI["hsi_node"]
         MOVEIT["MoveIt 2<br/>move_group + scene"]
@@ -63,10 +67,13 @@ flowchart LR
 
     ROBOT["🦾 UR5 controller<br/>(real robot or URSim)"]
 
-    ORC <-->|"automata/scan3d · automata/hsi<br/>start · done"| BRK
+    ORC <-->|"automata/subsystem/robot_second<br/>event · status"| BRK
     CAM <-->|"vimbax/commands · status"| BRK
     HSIAPP <-->|"hsi/commands · status"| BRK
     BRK <--> BRIDGE
+    BRIDGE <-->|"/orchestrator/*"| ORCI
+    ORCI -->|"start"| SCAN
+    ORCI -->|"start"| HSI
     BRIDGE <-->|"/scan3d/*"| SCAN
     BRIDGE <-->|"/hsi/*"| HSI
     SCAN --> MOVEIT
@@ -83,7 +90,9 @@ sequenceDiagram
     participant O as Orchestrator
     participant R as Robot (scan_tsp_node)
     participant C as Camera app
-    O->>R: automata/scan3d/start  "object_1"
+    R->>O: status  {"state":"ready"}  (every 2 s)
+    O->>R: event  {"event":"scan_3d","object_id":"object_1"}
+    R->>O: status  {"state":"scanning_3d"}  (every 2 s)
     Note over R: lights on (digital output DO0), goes to the start pose of the plan
     loop every waypoint of the plan
         Note over R: moves to the waypoint
@@ -92,7 +101,8 @@ sequenceDiagram
         C-->>R: vimbax/status  measure_complete (object_1, waypoint n)
     end
     Note over R: back to home, lights off
-    R->>O: automata/scan3d/done  "scan3D object_1"
+    R->>C: vimbax/commands  start_process: object_1
+    R->>O: status  {"state":"ready"}
 ```
 
 ## Requirements
@@ -181,22 +191,24 @@ ros2 launch ur_automata_bringup ur_automata_bringup.launch.py
 ```
 
 👉 Then press **Play** on the *External Control* program on the teach pendant.
-Wait for `In attesa dell'oggetto su /scan3d/start`.
+Wait for `Stato: ready`.
 
 **Terminal 3 — start a scan** (host; this is what the orchestrator does)
 
 ```bash
-mosquitto_pub -t 'automata/scan3d/start' -q 1 -m 'object_1'
+mosquitto_pub -t 'automata/subsystem/robot_second/event' -q 1 -m '{"event":"scan_3d","source":"orchestrator","object_id":"object_1"}'
 ```
 
 The robot scans the object; the photos land in
 `~/mqtt_client_tutorial/applications/VimbaX/measures/object_1/`. To watch the
-messages: `mosquitto_sub -t 'automata/scan3d/#' -t 'vimbax/#' -v`.
+messages: `mosquitto_sub -t 'automata/#' -t 'vimbax/#' -v`. The event is
+accepted only while the robot sends `ready` on
+`automata/subsystem/robot_second/status`.
 
-**Then the hyperspectral measurement** (robot back in `home` after the scan):
+**Then the hyperspectral measurement** (robot `ready` again after the scan):
 
 ```bash
-mosquitto_pub -t 'automata/hsi/start' -q 1 -m 'object_1'
+mosquitto_pub -t 'automata/subsystem/robot_second/event' -q 1 -m '{"event":"scan_hsi","source":"orchestrator","object_id":"object_1"}'
 # the HSI app is still in development: answer by hand when the robot is above the object
 mosquitto_pub -t 'hsi/status' -m '{"state": "measure_complete", "object": "object_1"}'
 ```
@@ -225,7 +237,7 @@ All `ros2` commands run in the container. A second shell in the same container:
 | plan in sectors instead of TSP | add `order:=sectors` (also `tsp`, `gtsp`; default `alternate`) |
 | use the blue-noise waypoints instead of the rings | `scan.waypoints_file` in the config, then plan and execute with that same setting: [docs/scan.md](docs/scan.md#waypoint-layouts-rings-or-blue-noise) |
 | only robot + MoveIt, no scan and no HSI | `… ur_automata_bringup.launch.py use_scan:=false use_hsi:=false` |
-| HSI measurement | `mosquitto_pub -t 'automata/hsi/start' -q 1 -m 'object_1'` (robot in `home`) |
+| HSI measurement | the `scan_hsi` event of the Quick start (robot `ready`) |
 | pause / resume a running scan | `ros2 service call /scan_tsp_node/pause std_srvs/srv/Trigger {}` · `…/start …` |
 | test without camera / HSI app | set `scan3d.wait_for_next: false` / `hsi.wait_for_hsi: false` in the config |
 
@@ -295,9 +307,8 @@ automata_ur/
 
 - The robot waits for the camera and the HSI app **without a timeout**: if they
   never answer, the robot stays where it is (stop it with Ctrl+C).
-- The orchestrator only gets the final `done`; a robot status topic
-  (ready / scanning / error) is not there yet. Send one command at a time and
-  wait for its `done`.
+- The orchestrator gets no error state: after an interrupted scan the robot
+  stops sending its state until it is back in `home`.
 - The HSI app is in development: its messages are simulated by hand for now.
 - *Play* on the teach pendant is always manual (the GUI shows a popup until it is pressed).
 - On the real robot some scan motions vibrate; the cause is still being

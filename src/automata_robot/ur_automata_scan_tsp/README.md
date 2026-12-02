@@ -135,14 +135,17 @@ ros2 service call /scan_tsp_node/start std_srvs/srv/Trigger {}   # resumes
 ros2 launch ur_automata_scan_tsp scan_tsp.launch.py mode:=execute speed:=0.5   # half speed, same path
 ```
 
-**Photo handshake.** As `std_msgs/String`, bridged to MQTT by `mqtt_client`
-(`ur_automata_bringup mqtt_bridge.launch.py`: started by the one-command
-launcher, by hand when this launch file is used on its own):
+**Photo handshake.** As `std_msgs/String`. `acquire` and `status` are bridged
+to MQTT by `mqtt_client`; `start` and `done` stay inside ROS and are used by
+`orchestrator_interface`, which turns the `scan_3d` event of the orchestrator
+into a start (`ur_automata_bringup mqtt_bridge.launch.py` starts both: included
+by the one-command launcher, by hand when this launch file is used on its own):
 
 | topic (default) | direction | payload |
 |---|---|---|
 | `/scan3d/start` | in | object name, e.g. `object_3`: starts a scan |
 | `/scan3d/acquire` | out | `acquire: object_3; camera pose: [x, y, z, qx, qy, qz, qw]; waypoint_5` |
+| `/scan3d/acquire` | out | `start_process: object_3`, once at the end of a complete scan |
 | `/scan3d/status` | in | camera state (JSON): `measure_complete` with the same object and waypoint → next waypoint |
 | `/scan3d/done` | out | `scan3D object_3` at the end (`scan3D object_3 ERROR` if interrupted) |
 

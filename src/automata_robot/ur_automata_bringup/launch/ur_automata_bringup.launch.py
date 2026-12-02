@@ -55,9 +55,15 @@ def launch_setup(context):
         raise RuntimeError("use_scan:=true and use_hsi:=true need use_moveit:=true and use_scene:=true "
                            "(or use_scan:=false use_hsi:=false).")
 
-    # One ROS <-> MQTT bridge for the scan and the HSI.
+    # One ROS <-> MQTT bridge and the orchestrator interface for the scan and the HSI.
+    # In plan mode the scan node exits: it never waits for an object.
+    scan_waits = use_scan and LaunchConfiguration('mode').perform(context) == 'execute'
     actions.append(IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(os.path.join(pkg_share_dir, 'launch', 'mqtt_bridge.launch.py'))
+        PythonLaunchDescriptionSource(os.path.join(pkg_share_dir, 'launch', 'mqtt_bridge.launch.py')),
+        launch_arguments={
+            'use_scan': 'true' if scan_waits else 'false',
+            'use_hsi':  'true' if use_hsi else 'false',
+        }.items(),
     ))
 
     after_scene = []
@@ -154,7 +160,7 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'mode',
             default_value='execute',
-            description='execute: load plan_file and wait for the object on /scan3d/start (MQTT bridge on) | '
+            description='execute: load plan_file and wait for a scan_3d event of the orchestrator | '
                         'plan: plan without moving the robot and write plan_file, then the scan node exits.'
         ),
         DeclareLaunchArgument(

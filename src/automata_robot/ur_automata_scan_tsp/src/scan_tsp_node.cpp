@@ -827,6 +827,13 @@ int main(int argc, char ** argv)
 
       // Lights off, then done.
       set_lights(false);
+      // A complete scan only: the camera app processes the photos of the object.
+      if (completed) {
+        std_msgs::msg::String process_msg;
+        process_msg.data = "start_process: " + object_name;
+        capture_pub->publish(process_msg);
+        std::printf("-> %s\n", process_msg.data.c_str());
+      }
       std_msgs::msg::String done_msg;
       done_msg.data = "scan3D " + object_name;
       if (!completed) done_msg.data += " ERROR";

@@ -130,7 +130,7 @@ current config and refuses the plan when they differ (e.g.
    ```
 
    ```bash
-   mosquitto_pub -t 'automata/scan3d/start' -q 1 -m 'object_1'
+   mosquitto_pub -t 'automata/subsystem/robot_second/event' -q 1 -m '{"event":"scan_3d","source":"orchestrator","object_id":"object_1"}'
    ```
 
 To plan the rings again: robot in `home`, then

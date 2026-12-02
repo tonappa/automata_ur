@@ -2,7 +2,9 @@
 
 After the 3D scan, the orchestrator asks for a hyperspectral (HSI) measurement
 of the same object. `hsi_node` moves the HSI sensor above the object, asks the
-HSI app for the measurement, waits for it, goes back home and reports done.
+HSI app for the measurement, waits for it and goes back home. The orchestrator
+starts it with a `scan_hsi` event and sees the robot state `scanning_hsi`, then
+`ready` (see [docs/mqtt.md](../../../docs/mqtt.md)).
 
 ```mermaid
 sequenceDiagram
@@ -10,13 +12,14 @@ sequenceDiagram
     participant O as Orchestrator
     participant R as Robot (hsi_node)
     participant H as HSI app
-    O->>R: automata/hsi/start  "object_1"
-    Note over R: must be in home, else done ERROR
+    O->>R: event  {"event":"scan_hsi","object_id":"object_1"}
+    Note over R: accepted only when ready (in home)
+    R->>O: status  {"state":"scanning_hsi"}  (every 2 s)
     Note over R: HSI 30 cm above the plate center, looking down
     R->>H: hsi/commands  acquire object_1, hsi pose
     H-->>R: hsi/status  measure_complete (object_1)
     Note over R: back to home
-    R->>O: automata/hsi/done  "hsi object_1"
+    R->>O: status  {"state":"ready"}
 ```
 
 ## Geometry
@@ -42,8 +45,9 @@ The log prints the chosen rotation and the motion of each joint.
 ## Rules
 
 - A measurement starts **only from `home`** (within 0.02 rad): otherwise it is
-  refused with `hsi <object> ERROR`, so it can never start in the middle of a
-  3D scan.
+  refused with `hsi <object> ERROR` on `/hsi/done`, so it can never start in
+  the middle of a 3D scan. `/hsi/start` and `/hsi/done` are ROS topics used by
+  `orchestrator_interface`; they are not bridged to MQTT.
 - A start received during a measurement is ignored.
 - Motions: Pilz PTP, OMPL if the straight joint line collides. Speed: the
   `speed` argument of the launcher (default 0.4), the same as the scan:
@@ -65,7 +69,7 @@ ros2 launch ur_automata_bringup ur_automata_bringup.launch.py
 Then, from the host:
 
 ```bash
-mosquitto_pub -t 'automata/hsi/start' -q 1 -m 'object_1'
+mosquitto_pub -t 'automata/subsystem/robot_second/event' -q 1 -m '{"event":"scan_hsi","source":"orchestrator","object_id":"object_1"}'
 # the HSI app is not ready yet: answer by hand when the robot is at the pose
 mosquitto_pub -t 'hsi/status' -m '{"state": "measure_complete", "object": "object_1"}'
 ```

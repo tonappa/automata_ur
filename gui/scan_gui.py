@@ -6,6 +6,7 @@ The bring-up runs inside the Docker container (docker exec), MQTT and the
 camera app run on the host. Nothing in src/ is changed: the GUI uses the
 launch arguments, the pause/start services of scan_tsp_node and its output.
 """
+import datetime
 import json
 import os
 import re
@@ -31,14 +32,18 @@ FULL_LOG = os.path.join(REPO_DIR, "log", "scan_gui_launch.log")
 CONFIG_FILE = os.path.join(REPO_DIR, "src/automata_robot/ur_automata_bringup/config/automata_config.yaml")
 SRDF_FILE = os.path.join(REPO_DIR, "src/automata_robot/ur_automata_moveit_config/config/ur_automata.srdf")
 LIGHT_TOPIC = "/scan3d/light"
+# MQTT topics of the orchestrator (mqtt_bridge.yaml).
+EVENT_TOPIC = "automata/subsystem/robot_second/event"
+STATUS_TOPIC = "automata/subsystem/robot_second/status"
+STATUS_TIMEOUT_S = 5.0   # the robot sends its state every 2 s
 
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
-NODE_LINE = re.compile(r"^\[(scan_tsp_node|hsi_node)-\d+\] ?(.*)$")
+NODE_LINE = re.compile(r"^\[(scan_tsp_node|hsi_node|orchestrator_interface)-\d+\] ?(.*)$")
 MOTION_LINE = re.compile(r"^\s*\d+/\d+\s")   # one line per motion: too many for the operator
 PHOTO_LINE = re.compile(r"camera pose: \[([^\]]+)\].*\(foto (\d+)/(\d+)\)")
 DIED_LINE = re.compile(r"^\[ERROR\] \[(\w+)-\d+\]: process has died \[pid \d+, exit code (-?\d+)")
 NODE_ERROR = re.compile(r"^\[(\w+)-\d+\] \[ERROR\] \[[\d.]+\] \[([^\]]+)\]: (.*)$")
-BAD_WORDS = re.compile(r"ERROR|Impossibile|NON |non eseguit|non riuscit|INTERROTT|assente|\[WARN\]")
+BAD_WORDS = re.compile(r"ERROR|Impossibile|NON |non eseguit|non riuscit|INTERROTT|assente|ignorat|non pronto|\[WARN\]")
 NAME_OK = re.compile(r"^[A-Za-z0-9_.-]+$")
 
 lock = threading.Lock()
@@ -49,7 +54,7 @@ state = {
     "paused": False,
     "orchestrator": False,
     "log": [],
-    "dones": [],
+    "robot_state": "",        # last state received from the robot, "" = none
     "photo_done": 0,
     "photo_total": 0,
     "waypoints": [],          # poses of the waypoints visited by the plan
@@ -65,6 +70,7 @@ state = {
 }
 launch_proc = None
 camera_proc = None
+last_status_time = 0.0       # time.time() of the last robot state
 
 
 def add_log(text, level="info"):
@@ -453,15 +459,21 @@ def set_orchestrator(on):
     return {"ok": True}
 
 
+def event_message(event, object_id):
+    timestamp = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    return json.dumps({"event": event, "source": "orchestrator", "timestamp": timestamp,
+                       "object_id": object_id}, separators=(",", ":"))
+
+
 def publish(body):
     name = str(body.get("name", "")).strip()
     if not name:
         return {"ok": False, "message": "Scrivi il nome dell'artefatto."}
     action = body.get("action")
     if action == "scan_start":
-        args = ["-t", "automata/scan3d/start", "-q", "1", "-m", name]
+        args = ["-t", EVENT_TOPIC, "-q", "1", "-m", event_message("scan_3d", name)]
     elif action == "hsi_start":
-        args = ["-t", "automata/hsi/start", "-q", "1", "-m", name]
+        args = ["-t", EVENT_TOPIC, "-q", "1", "-m", event_message("scan_hsi", name)]
     elif action == "hsi_complete":
         args = ["-t", "hsi/status", "-m", json.dumps({"state": "measure_complete", "object": name})]
     else:
@@ -473,19 +485,20 @@ def publish(body):
     return {"ok": True}
 
 
-def listen_dones():
+def listen_status():
+    global last_status_time
     # Restarted every 2 s: the broker comes and goes with the camera app.
     while True:
-        proc = subprocess.Popen(["mosquitto_sub", "-v", "-t", "automata/scan3d/done", "-t", "automata/hsi/done"],
+        proc = subprocess.Popen(["mosquitto_sub", "-t", STATUS_TOPIC],
                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
         for raw in proc.stdout:
-            topic, _, message = raw.strip().partition(" ")
-            level = "error" if "ERROR" in message else "ok"
+            try:
+                robot_state = str(json.loads(raw)["state"])
+            except (ValueError, KeyError, TypeError):
+                continue
             with lock:
-                state["dones"].append({"time": time.strftime("%H:%M:%S"), "topic": topic,
-                                       "message": message, "level": level})
-                del state["dones"][:-20]
-            add_log("Done ricevuto: " + message, level)
+                state["robot_state"] = robot_state
+                last_status_time = time.time()
         proc.wait()
         time.sleep(2)
 
@@ -504,6 +517,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/api/state":
             with lock:
+                if time.time() - last_status_time > STATUS_TIMEOUT_S:
+                    state["robot_state"] = ""
                 self.send_json(state)
             return
         if self.path in ("/", "/index.html"):
@@ -554,7 +569,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    threading.Thread(target=listen_dones, daemon=True).start()
+    threading.Thread(target=listen_status, daemon=True).start()
     threading.Thread(target=watch_play, daemon=True).start()
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     server.daemon_threads = True

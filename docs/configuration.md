@@ -32,6 +32,11 @@ scan:                                    # sphere, waypoints, IK, planners, scen
   waypoints_file: ""                     # "" = rings, or the blue-noise points file (scan.md)
   ...
 
+orchestrator:                            # events in, robot state out: see mqtt.md
+  name: robot_second                     # "name" of the status messages, also in the MQTT topic names
+  status_period_s: 2.0
+  ...
+
 scan3d:                                  # ROS topics of the photo handshake: see mqtt.md
   start_topic: /scan3d/start
   ...
@@ -78,7 +83,7 @@ digital_io:
 
 `scan_tsp_node` publishes `true` on `scan3d.light_topic` when a start message
 arrives (before the robot moves) and `false` when the robot is back in `home`,
-right before `done`, also when the scan ends with `ERROR`. When the node starts
+right before the scan ends, also when it ends with an error. When the node starts
 it switches the lights off, in case a previous scan was stopped with Ctrl+C.
 Switch them by hand with
 `ros2 topic pub --once /scan3d/light std_msgs/msg/Bool "{data: true}"`.
@@ -139,7 +144,7 @@ colcon test --packages-select ur_automata_scan ur_automata_scan_tsp && colcon te
 | `ur_automata_bringup ur_automata_moveit.launch.py` | MoveIt (`move_group`), RViz, collision scene |
 | `ur_automata_scan_tsp scan_tsp.launch.py` | scan node, when the rest already runs |
 | `ur_automata_hsi hsi.launch.py` | HSI node, when the rest already runs |
-| `ur_automata_bringup mqtt_bridge.launch.py` | the ROS ↔ MQTT bridge (included by the one-command launcher; by hand when the nodes above run on their own) |
+| `ur_automata_bringup mqtt_bridge.launch.py` | the ROS ↔ MQTT bridge and `orchestrator_interface` (included by the one-command launcher; by hand when the nodes above run on their own, with `use_scan:=false` or `use_hsi:=false` if one of them is not running) |
 | `ur_automata_moveit_config setup_assistant.launch.py` | MoveIt Setup Assistant, to edit the MoveIt configuration |
 
 ### `ur_automata_bringup.launch.py`
@@ -156,8 +161,8 @@ colcon test --packages-select ur_automata_scan ur_automata_scan_tsp && colcon te
 
 The scan and HSI nodes start only when the scene node has finished loading the
 collision objects in MoveIt: the scan checks its plan against the scene right
-away, the HSI uses it for its collision checks. The MQTT bridge starts with
-them whenever one of the two is on.
+away, the HSI uses it for its collision checks. The MQTT bridge and the
+orchestrator interface start with them whenever one of the two is on.
 
 ### `ur_automata_control.launch.py`
 

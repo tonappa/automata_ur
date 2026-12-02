@@ -95,8 +95,16 @@ scan:
   # Recording of scan_sequence_node (record:=true), played by scan_replay_node.
   recording_file: /home/ros/ur/recordings/scan_sequence.yaml
 
-# 3D scan topics (scan_tsp_node, std_msgs/String). MQTT names in mqtt_bridge.yaml:
-# change both together. Messages in docs/mqtt.md.
+# Orchestrator interface (orchestrator_interface, std_msgs/String with JSON). The MQTT
+# names in mqtt_bridge.yaml contain `name`: change both together. Messages in docs/mqtt.md.
+orchestrator:
+  name:            robot_second           # "name" of the status messages
+  status_period_s: 2.0
+  event_topic:     /orchestrator/event    # in:  event scan_3d | scan_hsi with the object id
+  status_topic:    /orchestrator/status   # out: state ready | scanning_3d | scanning_hsi
+
+# 3D scan topics (scan_tsp_node, std_msgs/String). Start and done stay inside ROS
+# (orchestrator_interface); the camera topics are bridged to MQTT (mqtt_bridge.yaml).
 scan3d:
   start_topic:    /scan3d/start      # in:  object name
   capture_topic:  /scan3d/acquire    # out: photo request with the camera pose
