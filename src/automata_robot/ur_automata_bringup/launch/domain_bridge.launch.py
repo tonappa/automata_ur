@@ -1,6 +1,7 @@
 # TF of this robot for the other robot of the cell, which runs in another ROS domain.
 # A second robot_state_publisher publishes the same robot with prefixed frame names
-# on /robot2/tf; domain_bridge copies it to /tf of the other domain (config/domain_bridge.yaml).
+# on /robot2/tf, joint_state_prefix the joint states with prefixed joint names;
+# domain_bridge copies them to the other domain (config/domain_bridge.yaml).
 import os
 
 import yaml
@@ -50,6 +51,15 @@ def generate_launch_description():
         ],
     )
 
+    # /joint_states with prefixed joint names, on /robot2/joint_states.
+    prefixed_joint_states = Node(
+        package="ur_automata_bringup",
+        executable="joint_state_prefix",
+        namespace=ROBOT_NAME,
+        output="screen",
+        parameters=[{"prefix": ROBOT_NAME + "/"}],
+    )
+
     # A plain executable, not a ROS node: it joins both domains by itself.
     bridge = ExecuteProcess(
         cmd=[
@@ -59,4 +69,4 @@ def generate_launch_description():
         output="screen",
     )
 
-    return LaunchDescription([prefixed_state_publisher, bridge])
+    return LaunchDescription([prefixed_state_publisher, prefixed_joint_states, bridge])
