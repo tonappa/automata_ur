@@ -6,7 +6,7 @@
 /**/*:
   ros__parameters:
     broker:
-      host: 192.168.139.70 #localhost      # PC running Mosquitto
+      host: 192.168.5.21 #localhost      # PC running Mosquitto
       port: 1883
     bridge:
       ros2mqtt:
