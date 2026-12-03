@@ -121,14 +121,18 @@ Always `source install/setup.bash` after a build. After deleting files from a
 package, also remove `build/<package>` and `install/<package>`: colcon does not
 delete old installed files.
 
+The UR driver is not built here: it comes from the `ros-jazzy-ur` packages of
+the image. `./run.sh build` can update every ROS package of the image: after
+it, build the whole workspace from scratch (`rm -rf build install`, then the
+full build), or nodes compiled against the old libraries may not start.
+
 Full build:
 
 ```bash
 colcon build --cmake-args -DCMAKE_CXX_FLAGS="-w" -DBUILD_TESTING=OFF --executor sequential
 ```
 
-`-DBUILD_TESTING=OFF` is needed: the test dependencies of the UR driver are not
-in the image. Unit tests of the scan packages:
+`-DBUILD_TESTING=OFF` skips the unit tests. Those of the scan packages:
 
 ```bash
 colcon build --packages-select ur_automata_scan ur_automata_scan_tsp --cmake-args -DCMAKE_CXX_FLAGS="-w" -DBUILD_TESTING=ON

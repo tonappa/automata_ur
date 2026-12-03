@@ -48,7 +48,7 @@ controller_manager:
     tool_contact_controller:
       type: ur_controllers/ToolContactController
 
-    # Spawned by ur_control.launch.py of the driver since upstream f6997bd
+    # Spawned by ur_control.launch.py of the driver (3.10.0)
     gravity_update_controller:
       type: ur_controllers/GravityUpdateController
 

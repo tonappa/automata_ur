@@ -23,7 +23,7 @@
 | `State tolerances failed ... Position Error: 0.20` then `Aborted due to state tolerance violation` (driver log) | a motion was sent before Play: the robot did not move and the error grew to the 0.2 rad limit. Press Play first (the GUI shows a popup) |
 | The robot vibrates during some scan motions | open: see [Motion vibrations](#motion-vibrations) |
 | Plausible trajectories but wrong positions | `ur_type` or the calibration differ between driver and MoveIt, or the calibration file is missing on the real robot |
-| `ur_calibration` loops on `Stream is invalid` | the driver is older than the `ur_calibration` fix: keep the submodule at the pinned commit |
+| `ur_calibration` loops on `Stream is invalid` | the driver is older than the `ur_calibration` fix (3.10.0): build the Docker image again with `./run.sh build` |
 
 ## URSim
 

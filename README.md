@@ -129,13 +129,13 @@ first follow [docs/ursim.md](docs/ursim.md) and then come back here.
 ### 1. Clone
 
 ```bash
-git clone --recursive https://github.com/tonappa/automata_ur.git ~/automata_ur
+git clone https://github.com/tonappa/automata_ur.git ~/automata_ur
 cd ~/automata_ur
 ```
 
-`--recursive` also downloads the UR driver, a git submodule pinned to a tested
-commit. Any folder works: inside the container the workspace is always
-`/home/ros/ur`.
+Any folder works: inside the container the workspace is always `/home/ros/ur`.
+The UR driver is not in the repository: it comes from the `ros-jazzy-ur`
+packages of the Docker image.
 
 ### 2. Build the Docker image (once)
 
@@ -285,8 +285,7 @@ automata_ur/
     │   ├── ur_automata_scan_tsp/       scan_tsp_node: plan and execute the scan
     │   └── ur_automata_hsi/            hsi_node: hyperspectral measurement above the object
     └── utils/
-        ├── Universal_Robots_ROS2_Driver/   UR driver (git submodule, read-only)
-        └── ur_io_ros2_manager/             robot digital I/O on topics
+        └── ur_io_ros2_manager/         robot digital I/O on topics
 ```
 
 ## Documentation

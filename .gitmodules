@@ -1,4 +1,0 @@
-[submodule "src/utils/Universal_Robots_ROS2_Driver"]
-	path = src/utils/Universal_Robots_ROS2_Driver
-	url = https://github.com/UniversalRobots/Universal_Robots_ROS2_Driver.git
-	branch = jazzy

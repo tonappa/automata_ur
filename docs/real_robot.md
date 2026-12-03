@@ -38,9 +38,9 @@ ros2 launch ur_calibration calibration_correction.launch.py \
 
 The cell's UR5 is already calibrated: `ur5_calibration.yaml`.
 
-> The UR driver is a git submodule pinned to a commit that contains the
-> `ur_calibration` fix (upstream `0089621`): the 3.9.0 `.deb` package lacks it
-> and loops on `Stream is invalid. Connect it before trying to read!`.
+> The UR driver comes from the `ros-jazzy-ur` packages of the Docker image.
+> It must be 3.10.0 or newer: 3.9.0 lacks the `ur_calibration` fix (upstream
+> `0089621`) and loops on `Stream is invalid. Connect it before trying to read!`.
 
 ## 4. Configuration
 
