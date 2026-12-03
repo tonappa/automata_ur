@@ -298,6 +298,7 @@ automata_ur/
 | [docs/mqtt.md](docs/mqtt.md) | MQTT topics and messages, camera and HSI apps, orchestrator rules |
 | [docs/scan.md](docs/scan.md) | how the scan is planned, all scan parameters, scene, measured results |
 | [docs/configuration.md](docs/configuration.md) | config file, launch arguments, what to rebuild after a change |
+| [docs/domain_bridge.md](docs/domain_bridge.md) | TF of this robot sent to the ROS domain of the other robot of the cell |
 | [docs/gui.md](docs/gui.md) | the operator GUI: start, Play popup, pause, reset, simulated orchestrator, 3D progress |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | known problems and fixes |
 | [ur_automata_scan_tsp/README.md](src/automata_robot/ur_automata_scan_tsp/README.md) | the TSP planning method in depth |

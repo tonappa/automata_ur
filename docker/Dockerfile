@@ -57,6 +57,7 @@ RUN apt-get update && \
     ros-${ROS_DISTRO}-moveit \
     ros-${ROS_DISTRO}-trac-ik-kinematics-plugin \
     ros-${ROS_DISTRO}-mqtt-client \
+    ros-${ROS_DISTRO}-domain-bridge \
     nlohmann-json3-dev && \
     rm -rf /var/lib/apt/lists/*
 

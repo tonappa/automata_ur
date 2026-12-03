@@ -139,12 +139,13 @@ colcon test --packages-select ur_automata_scan ur_automata_scan_tsp && colcon te
 
 | launch file | starts |
 |---|---|
-| `ur_automata_bringup ur_automata_bringup.launch.py` | **everything**: robot, MoveIt, scene, RViz, MQTT bridge, scan and HSI |
+| `ur_automata_bringup ur_automata_bringup.launch.py` | **everything**: robot, MoveIt, scene, RViz, MQTT bridge, domain bridge, scan and HSI |
 | `ur_automata_bringup ur_automata_control.launch.py` | robot only: UR driver, controllers, digital I/O (`ur_io_ros2_manager`) |
 | `ur_automata_bringup ur_automata_moveit.launch.py` | MoveIt (`move_group`), RViz, collision scene |
 | `ur_automata_scan_tsp scan_tsp.launch.py` | scan node, when the rest already runs |
 | `ur_automata_hsi hsi.launch.py` | HSI node, when the rest already runs |
 | `ur_automata_bringup mqtt_bridge.launch.py` | the ROS ↔ MQTT bridge and `orchestrator_interface` (included by the one-command launcher; by hand when the nodes above run on their own, with `use_scan:=false` or `use_hsi:=false` if one of them is not running) |
+| `ur_automata_bringup domain_bridge.launch.py` | TF of this robot (frames `robot2/...`) to the ROS domain of the other robot: [domain_bridge.md](domain_bridge.md) |
 | `ur_automata_moveit_config setup_assistant.launch.py` | MoveIt Setup Assistant, to edit the MoveIt configuration |
 
 ### `ur_automata_bringup.launch.py`
@@ -157,6 +158,7 @@ colcon test --packages-select ur_automata_scan ur_automata_scan_tsp && colcon te
 | `plan_file` | `recordings/scan_tsp_real.yaml` | plan to execute; **required** with `mode:=plan` (so an existing plan is never overwritten) |
 | `order` | `alternate` | `plan` only: `alternate`, `tsp`, `gtsp`, `sectors` |
 | `speed` | `0.4` | scan (`execute`) and HSI: fraction of the planned speed (max 1.0); velocities × speed, accelerations × speed² |
+| `use_domain_bridge` | `true` | send the TF of this robot to the other ROS domain ([domain_bridge.md](domain_bridge.md)); `false` when testing in URSim next to the real cell |
 | `use_moveit`, `use_rviz`, `use_scene` | from the config | scan and HSI need MoveIt and the scene |
 
 The scan and HSI nodes start only when the scene node has finished loading the

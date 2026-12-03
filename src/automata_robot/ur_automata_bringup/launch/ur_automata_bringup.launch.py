@@ -1,4 +1,4 @@
-# One command: robot, MoveIt, scene, MQTT bridge, scan and HSI.
+# One command: robot, MoveIt, scene, MQTT bridge, domain bridge, scan and HSI.
 import os
 import yaml
 from ament_index_python.packages import get_package_share_directory
@@ -45,6 +45,12 @@ def launch_setup(context):
     )
 
     actions = [ur_automata_control_launch, ur_automata_moveit_launch]
+
+    # TF of this robot for the ROS domain of the other robot (docs/domain_bridge.md).
+    actions.append(IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(os.path.join(pkg_share_dir, 'launch', 'domain_bridge.launch.py')),
+        condition=IfCondition(LaunchConfiguration('use_domain_bridge'))
+    ))
 
     use_scan = LaunchConfiguration('use_scan').perform(context) == 'true'
     use_hsi = LaunchConfiguration('use_hsi').perform(context) == 'true'
@@ -156,6 +162,12 @@ def generate_launch_description():
             default_value='true',
             description='Start hsi_node (hyperspectral measurement) after the scene is ready '
                         '(needs use_moveit and use_scene).'
+        ),
+        DeclareLaunchArgument(
+            'use_domain_bridge',
+            default_value='true',
+            description='Send the TF of this robot (frames robot2/...) to the ROS domain of the '
+                        'other robot. false when testing in URSim next to the real cell.'
         ),
         DeclareLaunchArgument(
             'mode',
