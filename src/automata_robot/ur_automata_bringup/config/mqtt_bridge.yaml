@@ -39,7 +39,7 @@
         mqtt_topics:
           - automata/subsystem/robot_second/event
           - vimbax/status
-          - hsi/status
+          - automata/subsystem/imaging_hsi/status
         automata/subsystem/robot_second/event:
           ros_topic: /orchestrator/event
           primitive: true
@@ -52,7 +52,7 @@
           advanced:
             mqtt:
               qos: 1
-        hsi/status:
+        automata/subsystem/imaging_hsi/status:
           ros_topic: /hsi/status
           primitive: true
           advanced:

@@ -43,12 +43,13 @@ static void on_hsi_status(const std_msgs::msg::String::SharedPtr msg)
   }
   if (!status.contains("state") || !status["state"].is_string()) return;
   if (status["state"].get<std::string>() != "measure_complete") return;
-  if (!status.contains("object") || !status["object"].is_string()) return;
+  //if (!status.contains("object") || !status["object"].is_string()) return;
 
   std::lock_guard<std::mutex> lock(g_mutex);
-  if (!g_wait_object.empty() && status["object"].get<std::string>() == g_wait_object) {
-    g_hsi_done = true;
-  }
+  //if (!g_wait_object.empty() && status["object"].get<std::string>() == g_wait_object) {
+   // g_hsi_done = true;
+  //}
+  g_hsi_done = true;
 }
 
 // Pilz PTP (straight line in joint space), OMPL if that line collides.
