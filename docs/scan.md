@@ -251,8 +251,7 @@ All in `automata_config.yaml`; rebuild `ur_automata_bringup` after a change.
 | `ompl` | sampling-based planner, last resort | RRTstar can miss narrow passages: see the retries |
 
 The chain `[pilz_circ, pilz_ptp, stomp, ompl]` was measured slower (262 s vs
-143 s) and STOMP was removed; to try it again, add `stomp_planning.yaml` back in
-`ur_automata_moveit_config/config`.
+143 s) and STOMP was removed (its `stomp_planning.yaml` and the `stomp` planner name).
 
 ## Line of sight and arm occlusion
 
@@ -284,9 +283,7 @@ Published by `ur_automata_scene` when MoveIt starts.
 
 | `platform_mesh` | content |
 |---|---|
-| `platform02.stl` | **in use**: the rotating platform with the stem 59 mm shorter than `platform01`, standing on the table with `center.z` 0.455 |
-| `platform01.stl` | full platform, original stem: with the current pose it would end up 5.9 cm too high |
-| `disk.stl` | only the Ø300 × 4 mm disk, no support |
+| `platform02.stl` | **in use**: the rotating platform (two disks on a stem), standing on the table with `center.z` 0.455 |
 
 `platform_sim: true` replaces the mesh with a disk on three legs. The object is
 `meshes/ceramic_model.obj`, placed at `scan.center`. Moving the platform only
@@ -414,10 +411,10 @@ Same center, later: 82 / 82, 124 s with the first wall (2026-09-08);
 base z 0.50 with the wall in the scene → 82 / 82 enumerated but 80 % of the
 segments blocked, scan not run.
 
-**Platform meshes**: `platform02.stl` (2026-10-09) is `platform01.stl` with the
-stem 59 mm shorter, so its feet stand on the table with `center.z` 0.455;
-`platform01.stl` and `disk.stl` share the old reference and would sit 5.9 cm
-too high.
+**Platform meshes**: `platform02.stl` (2026-10-09) is the earlier `platform01.stl`
+with the stem 59 mm shorter, so its feet stand on the table with `center.z`
+0.455. `platform01.stl` and `disk.stl` (disk only) had the old reference, 5.9 cm
+too high: removed from the repo on 2026-12-14.
 
 **Margins and walls**: `table_margin` 0.02 loses wp 46 (under the disk, robot
 side), so it is 0. The walls are the arm envelope printed by the dry run

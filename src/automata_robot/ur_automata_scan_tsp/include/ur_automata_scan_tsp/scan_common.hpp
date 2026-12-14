@@ -80,7 +80,7 @@ struct PlannerSetup {
   moveit_msgs::msg::Constraints circ_center;  // path constraint required by CIRC
 };
 
-// Config name ("ompl", "pilz_ptp", "pilz_lin", "pilz_circ", "stomp") -> planner.
+// Config name ("ompl", "pilz_ptp", "pilz_lin", "pilz_circ") -> planner.
 bool resolve_planner(const std::string & name, const std::string & ompl_algorithm, PlannerChoice & out);
 
 // Path constraint that Pilz CIRC reads as the arc center.

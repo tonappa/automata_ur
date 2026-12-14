@@ -28,7 +28,7 @@ planning:
 scan:
   center: [0.133, 0.375, 0.455]  # m, top face of the platform disk; keep |center| + radius below ~0.91 m
   platform_sim: false   # true: simulated disk on 3 legs | false: the STL `platform_mesh`
-  platform_mesh: platform02.stl  # in ur_automata_scene/meshes; platform01.stl and disk.stl sit 5.9 cm too high
+  platform_mesh: platform02.stl  # in ur_automata_scene/meshes
   table_margin: 0.0     # m, keep-out slab on the table (0.02 already loses the waypoints under the disk)
   # Keep-out volumes around the real platform (m, platform_sim false only).
   keepouts:

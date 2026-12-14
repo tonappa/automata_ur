@@ -450,8 +450,6 @@ bool resolve_planner(const std::string & name, const std::string & ompl_algorith
     out = {"pilz_industrial_motion_planner", "LIN"};
   } else if (name == "pilz_circ") {
     out = {"pilz_industrial_motion_planner", "CIRC", true};
-  } else if (name == "stomp") {
-    out = {"stomp", "stomp"};
   } else {
     return false;
   }

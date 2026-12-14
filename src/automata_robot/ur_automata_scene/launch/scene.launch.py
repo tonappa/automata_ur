@@ -24,7 +24,7 @@ def generate_launch_description():
     global_frame = cfg["planning"]["global_frame"]
     scan_center = [float(v) for v in cfg["scan"]["center"]]
     platform_sim = bool(cfg["scan"].get("platform_sim", True))
-    platform_mesh = str(cfg["scan"].get("platform_mesh", "disk.stl"))
+    platform_mesh = str(cfg["scan"].get("platform_mesh", "platform02.stl"))
     table_margin = float(cfg["scan"].get("table_margin", 0.0))
     keepouts = cfg["scan"].get("keepouts", {}) or {}
     stem_base = keepouts.get("stem_base", {}) or {}

@@ -23,7 +23,7 @@ public:
     declare_parameter<std::vector<double>>("scan_center", default_center);
 
     declare_parameter<bool>("platform_sim", true);
-    declare_parameter<std::string>("platform_mesh", "disk.stl");
+    declare_parameter<std::string>("platform_mesh", "platform02.stl");
 
     // Lengths in m, 0 = object off.
     declare_parameter<double>("table_margin", 0.0);

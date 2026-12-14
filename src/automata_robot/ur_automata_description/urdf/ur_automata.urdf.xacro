@@ -122,7 +122,7 @@
     </collision>
   </link>
 
-  <!-- Camera TCP = lens center of ee_automata_V2.stl; it looks along Y. -->
+  <!-- Camera TCP = lens center; it looks along Y. -->
   <joint name="ee_automata_fixed_joint" type="fixed">
     <origin xyz="0 0.052 0.1745" rpy="0 0 0"/>
     <parent link="tool0"/>

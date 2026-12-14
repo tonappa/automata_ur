@@ -12,7 +12,7 @@ namespace ur_automata_scene {
 // Scene options, from the `scan` section of automata_config.yaml. Lengths in m.
 struct SceneOptions {
   bool platform_sim = true;               // true: disk + 3 legs, false: STL platform_mesh
-  std::string platform_mesh = "disk.stl"; // in meshes/, in mm
+  std::string platform_mesh = "platform02.stl"; // in meshes/, in mm
 
   double table_margin = 0.0;              // keep-out slab on the table, 0 = none
 
