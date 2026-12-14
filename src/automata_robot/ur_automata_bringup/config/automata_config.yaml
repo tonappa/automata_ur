@@ -37,6 +37,8 @@ scan:
     disk:      {enabled: true, diameter: 0.34, height: 0.005}
     riser:     {enabled: true, diameter: 0.34, height: 0.034}   # cylinder with the same center as the disk
     support:   {enabled: true, margin: 0.01}
+    # Hollow cylinder on the scan disk, same center as the riser: height = riser + 1 cm (0.5 cm above and below).
+    ring:      {enabled: true, inner_diameter: 0.21, outer_diameter: 0.22, height: 0.044}
 
   # Cell walls in the global frame (m, 0 = none), never in front.
   # Limits: back_y >= -0.42 (elbow at home), right_x >= 0.75 (end effector at lower_scan_ready).

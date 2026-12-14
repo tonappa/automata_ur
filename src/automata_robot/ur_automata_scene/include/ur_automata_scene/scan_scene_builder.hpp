@@ -29,6 +29,10 @@ struct SceneOptions {
   bool   riser_enabled = false;
   double riser_diameter = 0.23;
   double riser_height = 0.03;
+  bool   ring_enabled = false;
+  double ring_inner_diameter = 0.21;
+  double ring_outer_diameter = 0.22;
+  double ring_height = 0.044;
   bool   support_enabled = false;
   double support_margin = 0.01;
 

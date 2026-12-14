@@ -40,6 +40,10 @@ public:
     declare_parameter<bool>("keepout_riser_enabled", false);
     declare_parameter<double>("keepout_riser_diameter", 0.23);
     declare_parameter<double>("keepout_riser_height", 0.03);
+    declare_parameter<bool>("keepout_ring_enabled", false);
+    declare_parameter<double>("keepout_ring_inner_diameter", 0.21);
+    declare_parameter<double>("keepout_ring_outer_diameter", 0.22);
+    declare_parameter<double>("keepout_ring_height", 0.044);
     declare_parameter<bool>("keepout_support_enabled", false);
     declare_parameter<double>("keepout_support_margin", 0.01);
 
@@ -81,6 +85,10 @@ public:
     opt.riser_enabled      = get_parameter("keepout_riser_enabled").as_bool();
     opt.riser_diameter     = get_parameter("keepout_riser_diameter").as_double();
     opt.riser_height       = get_parameter("keepout_riser_height").as_double();
+    opt.ring_enabled        = get_parameter("keepout_ring_enabled").as_bool();
+    opt.ring_inner_diameter = get_parameter("keepout_ring_inner_diameter").as_double();
+    opt.ring_outer_diameter = get_parameter("keepout_ring_outer_diameter").as_double();
+    opt.ring_height         = get_parameter("keepout_ring_height").as_double();
     opt.support_enabled    = get_parameter("keepout_support_enabled").as_bool();
     opt.support_margin     = get_parameter("keepout_support_margin").as_double();
     opt.wall_back_y     = get_parameter("wall_back_y").as_double();
@@ -129,12 +137,14 @@ public:
       RCLCPP_INFO(
         get_logger(),
         "Keep-out: stem_base %s (d %.3f h %.3f) | stem %s (d %.3f h %.3f) | disk %s (d %.3f h %.3f) | "
-        "riser %s (d %.3f h %.3f) | support %s (margin %.3f)",
+        "riser %s (d %.3f h %.3f) | support %s (margin %.3f) | ring %s (d %.3f..%.3f h %.3f)",
         opt.stem_base_enabled ? "ON" : "off", opt.stem_base_diameter, opt.stem_base_height,
         opt.stem_enabled ? "ON" : "off", opt.stem_diameter, opt.stem_height,
         opt.disk_enabled ? "ON" : "off", opt.disk_diameter, opt.disk_height,
         opt.riser_enabled ? "ON" : "off", opt.riser_diameter, opt.riser_height,
-        opt.support_enabled ? "ON" : "off", opt.support_margin);
+        opt.support_enabled ? "ON" : "off", opt.support_margin,
+        opt.ring_enabled ? "ON" : "off", opt.ring_inner_diameter, opt.ring_outer_diameter,
+        opt.ring_height);
     }
 
     auto future = client_->async_send_request(request);

@@ -309,12 +309,17 @@ build_scan_scene(const std::string &global_frame, const Eigen::Vector3d &center,
   const bool use_disk      = !platform_sim && opt.disk_enabled;
   const bool use_riser     = !platform_sim && opt.riser_enabled;
   const bool use_support   = !platform_sim && opt.support_enabled;
+  const bool use_ring      = !platform_sim && opt.ring_enabled &&
+                             opt.ring_outer_diameter > opt.ring_inner_diameter;
   moveit_msgs::msg::CollisionObject keepout_stem_base, keepout_stem, keepout_disk, keepout_riser,
-                                    keepout_support;
+                                    keepout_support, keepout_ring;
 
   const double stem_axis_x = center.x();
   const double stem_axis_y = center.y() + 0.20;
   const double base_top_z = center.z() - 0.379;
+  // platform02.stl has a second disk, same size, 0.40 m behind `center` (+y):
+  // it gets the same disk and riser keep-outs.
+  const double second_disk_dy = 0.40;
 
   if (use_stem_base) {
     shape_msgs::msg::SolidPrimitive shape;
@@ -323,6 +328,24 @@ build_scan_scene(const std::string &global_frame, const Eigen::Vector3d &center,
     Eigen::Vector3d pos(stem_axis_x, stem_axis_y, base_top_z + opt.stem_base_height / 2.0);
     keepout_stem_base = make_obj("keepout_stem_base", shape, pos, identity_quat(),
                                  global_frame, stamp);
+
+    // Square base under the cylinder (platform02.stl, offsets from `center`:
+    // x -0.075..0.095, y 0.125..0.436, z -0.445..-0.358). Same margin as the
+    // cylinder (real diameter 0.12 m), on the sides and on top.
+    double m = (opt.stem_base_diameter - 0.12) / 2.0;
+    if (m < 0.0) {
+      m = 0.0;
+    }
+    shape_msgs::msg::SolidPrimitive box;
+    box.type = shape_msgs::msg::SolidPrimitive::BOX;
+    box.dimensions = {0.170 + 2.0 * m, 0.311 + 2.0 * m, 0.087 + m};
+    geometry_msgs::msg::Pose box_pose;
+    box_pose.position.x = center.x() + 0.010;
+    box_pose.position.y = center.y() + 0.2805;
+    box_pose.position.z = center.z() - 0.445 + (0.087 + m) / 2.0;
+    box_pose.orientation = identity_quat();
+    keepout_stem_base.primitives.push_back(box);
+    keepout_stem_base.primitive_poses.push_back(box_pose);
   }
   if (use_stem) {
     // Stands on top of stem_base (also when stem_base is disabled).
@@ -342,6 +365,10 @@ build_scan_scene(const std::string &global_frame, const Eigen::Vector3d &center,
     Eigen::Vector3d pos(center.x(), center.y(), center.z() - opt.disk_height / 2.0);
     keepout_disk = make_obj("keepout_disk", shape, pos, identity_quat(),
                             global_frame, stamp);
+    geometry_msgs::msg::Pose second_pose = keepout_disk.primitive_poses[0];
+    second_pose.position.y += second_disk_dy;
+    keepout_disk.primitives.push_back(shape);
+    keepout_disk.primitive_poses.push_back(second_pose);
   }
   if (use_riser) {
     // Same center as the disk keep-out.
@@ -351,16 +378,46 @@ build_scan_scene(const std::string &global_frame, const Eigen::Vector3d &center,
     Eigen::Vector3d pos(center.x(), center.y(), center.z() - opt.disk_height / 2.0);
     keepout_riser = make_obj("keepout_riser", shape, pos, identity_quat(),
                              global_frame, stamp);
+    geometry_msgs::msg::Pose second_pose = keepout_riser.primitive_poses[0];
+    second_pose.position.y += second_disk_dy;
+    keepout_riser.primitives.push_back(shape);
+    keepout_riser.primitive_poses.push_back(second_pose);
+  }
+  if (use_ring) {
+    // Hollow cylinder on the scan disk only, same center as the riser keep-out.
+    // MoveIt has no hollow primitive: a circle of thin boxes.
+    const int segments = 32;
+    const double r_in = opt.ring_inner_diameter / 2.0;
+    const double r_out = opt.ring_outer_diameter / 2.0;
+    const double r_mid = (r_in + r_out) / 2.0;
+    shape_msgs::msg::SolidPrimitive shape;
+    shape.type = shape_msgs::msg::SolidPrimitive::BOX;
+    // radial thickness, length along the circle, height
+    shape.dimensions = {r_out - r_in, 2.0 * r_out * std::tan(M_PI / segments), opt.ring_height};
+
+    keepout_ring.header.frame_id = global_frame;
+    keepout_ring.header.stamp = stamp;
+    keepout_ring.id = "keepout_ring";
+    keepout_ring.operation = moveit_msgs::msg::CollisionObject::ADD;
+    for (int i = 0; i < segments; ++i) {
+      const double angle = 2.0 * M_PI * i / segments;
+      geometry_msgs::msg::Pose pose;
+      pose.position.x = center.x() + r_mid * std::cos(angle);
+      pose.position.y = center.y() + r_mid * std::sin(angle);
+      pose.position.z = center.z() - opt.disk_height / 2.0;
+      // rotation by `angle` about Z
+      pose.orientation.z = std::sin(angle / 2.0);
+      pose.orientation.w = std::cos(angle / 2.0);
+      keepout_ring.primitives.push_back(shape);
+      keepout_ring.primitive_poses.push_back(pose);
+    }
   }
   if (use_support) {
-    // Block on top of the stem (0.12 x 0.18 m, 0.054..0.007 m below `center`),
-    // cut at the disk top face.
+    // Block on top of the stem (0.12 x 0.18 m, from 0.054 m below `center`
+    // to 0.007 m above it, between the two disks).
     const double m = opt.support_margin;
     const double bottom_z = center.z() - 0.054 - m;
-    double top_z = center.z() - 0.007 + m;
-    if (top_z > center.z()) {
-      top_z = center.z();
-    }
+    const double top_z = center.z() + 0.007 + m;
     shape_msgs::msg::SolidPrimitive shape;
     shape.type = shape_msgs::msg::SolidPrimitive::BOX;
     shape.dimensions = {0.12 + 2.0 * m, 0.18 + 2.0 * m, top_z - bottom_z};
@@ -390,6 +447,7 @@ build_scan_scene(const std::string &global_frame, const Eigen::Vector3d &center,
   if (use_disk)            scene.world.collision_objects.push_back(keepout_disk);
   if (use_riser)           scene.world.collision_objects.push_back(keepout_riser);
   if (use_support)         scene.world.collision_objects.push_back(keepout_support);
+  if (use_ring)            scene.world.collision_objects.push_back(keepout_ring);
 
   if (platform_sim) {
     scene.world.collision_objects.push_back(support);
@@ -425,6 +483,7 @@ build_scan_scene(const std::string &global_frame, const Eigen::Vector3d &center,
   if (use_disk)      scene.object_colors.push_back(make_color("keepout_disk",      0.4f, 0.7f, 1.0f, 0.2f));
   if (use_riser)     scene.object_colors.push_back(make_color("keepout_riser",     0.4f, 0.7f, 1.0f, 0.2f));
   if (use_support)   scene.object_colors.push_back(make_color("keepout_support",   0.4f, 0.7f, 1.0f, 0.2f));
+  if (use_ring)      scene.object_colors.push_back(make_color("keepout_ring",      0.4f, 0.7f, 1.0f, 0.2f));
   if (use_leftwall)  scene.object_colors.push_back(make_color("leftwall",  0.6f, 0.6f, 0.6f, 0.1f));
   if (use_rightwall) scene.object_colors.push_back(make_color("rightwall", 0.6f, 0.6f, 0.6f, 0.1f));
   if (use_backwall)  scene.object_colors.push_back(make_color("backwall",  0.6f, 0.6f, 0.6f, 0.1f));

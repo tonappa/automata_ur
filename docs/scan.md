@@ -293,7 +293,14 @@ Safety volumes (all in meters, `0` or `enabled: false` = off):
   only ~28 cm: 2 cm already costs the lowest waypoints.
 - `keepouts`: cylinders around the stem base, the stem, the disk (≥ 1 cm thick),
   a `riser` cylinder with the same center as the disk and a box around the
-  support block, only with `platform_sim: false`.
+  support block, only with `platform_sim: false`. `disk` and `riser` are also
+  placed on the second disk of the platform (0.40 m behind `center`, +y); the
+  box covers the block up to `margin` above its top (7 mm above the disks).
+  `stem_base` also puts a box around the square base under the cylinder, with
+  the margin of the cylinder (`(diameter − 0.12) / 2`, 1 cm) on the sides and on top.
+  `ring` is a hollow cylinder (32 thin boxes) on the scan disk only, with the
+  same center as the `riser`: with `height` = riser height + 1 cm it sticks out
+  0.5 cm above and below it. Like the other keep-outs it does not hide the view.
 - `walls`: back, left, right walls and a ceiling (`top_z` above the highest
   waypoint plus the end effector). Limits: `back_y` ≥ −0.42, `right_x` ≥ 0.75.
 

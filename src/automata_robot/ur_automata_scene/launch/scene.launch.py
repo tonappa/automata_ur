@@ -31,6 +31,7 @@ def generate_launch_description():
     stem = keepouts.get("stem", {}) or {}
     disk = keepouts.get("disk", {}) or {}
     riser = keepouts.get("riser", {}) or {}
+    ring = keepouts.get("ring", {}) or {}
     support = keepouts.get("support", {}) or {}
     walls = cfg["scan"].get("walls", {}) or {}
     robot = cfg.get("robot", {}) or {}
@@ -60,6 +61,10 @@ def generate_launch_description():
             "keepout_riser_enabled": bool(riser.get("enabled", False)),
             "keepout_riser_diameter": float(riser.get("diameter", 0.23)),
             "keepout_riser_height": float(riser.get("height", 0.03)),
+            "keepout_ring_enabled": bool(ring.get("enabled", False)),
+            "keepout_ring_inner_diameter": float(ring.get("inner_diameter", 0.21)),
+            "keepout_ring_outer_diameter": float(ring.get("outer_diameter", 0.22)),
+            "keepout_ring_height": float(ring.get("height", 0.044)),
             "keepout_support_enabled": bool(support.get("enabled", False)),
             "keepout_support_margin": float(support.get("margin", 0.01)),
             "wall_back_y": float(walls.get("back_y", 0.0)),
