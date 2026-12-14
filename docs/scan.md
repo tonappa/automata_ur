@@ -100,8 +100,8 @@ planning, execution, photos) is the same.
 |---|---|---|
 | `waypoints_file` | `""` | path of `scan_waypoints_blue_noise.yaml` |
 | points from | `num_rings`, `points_per_ring`, `equator_exclusion_*`, `stagger_rings`, `adaptive_rings` | `relaxed_blue_noise.py` (these parameters are ignored) |
-| layout | horizontal rings, pole to equator | 2 poles, 20 points just above the equator, 118 spread evenly by repulsion (140) |
-| real robot plan | `recordings/scan_tsp_real_v3.yaml` | `recordings/scan_tsp_real_bn_1.yaml` |
+| layout | horizontal rings, pole to equator | 2 poles, 18 points just above the equator, 80 spread evenly by repulsion (100) |
+| real robot plan | `recordings/scan_tsp_real_v3.yaml` | `recordings/scan_tsp_real_bn_261214.yaml` |
 
 Two different files are involved with blue noise: the **points**
 (`ur_automata_bringup/config/scan_waypoints_blue_noise.yaml`, where to look,
@@ -146,8 +146,8 @@ To plan the rings again: robot in `home`, then
 
    It writes the unit directions from the center to
    `ur_automata_bringup/config/scan_waypoints_blue_noise.yaml` and shows a 3D
-   plot. Settings at the top of the script: `TOTAL_POINTS` (140),
-   `EQUATOR_POINTS` (20), `EQUATOR_ELEVATION_DEG` (1°), `ITERATIONS` (100);
+   plot. Settings at the top of the script: `TOTAL_POINTS` (100),
+   `EQUATOR_POINTS` (18), `EQUATOR_ELEVATION_DEG` (1°), `ITERATIONS` (100);
    seed 42, so the same settings give the same points.
 
 2. **Config** (`automata_config.yaml`), then rebuild `ur_automata_bringup` as above:
@@ -167,21 +167,27 @@ To plan the rings again: robot in `home`, then
 
    In the summary check `Candidati: … su N waypoint raggiungibili (… vista
    coperta, … irraggiungibili)` and the motion time, then Ctrl+C. Use a new
-   name: `scan_tsp_real_bn_1.yaml` is the plan in use.
+   name: `scan_tsp_real_bn_261214.yaml` is the plan in use.
 
 4. **Execute**, with the same config, then **Play** and the start as for the rings:
 
    ```bash
-   ros2 launch ur_automata_bringup ur_automata_bringup.launch.py plan_file:=/home/ros/ur/recordings/scan_tsp_real_bn_1.yaml speed:=0.4
+   ros2 launch ur_automata_bringup ur_automata_bringup.launch.py plan_file:=/home/ros/ur/recordings/scan_tsp_real_bn_261214.yaml speed:=0.4
    ```
 
    (with a space before `speed:=`: glued to the file name it becomes part of
    the path and the plan is not found.)
 
-**The real-robot blue-noise plan** `scan_tsp_real_bn_1.yaml` (2026-10-21,
-order `alternate`): 128 of 140 waypoints (12 dropped for line of sight or no
-IK), 124.5 s of motion at speed 1.0, 10 min of planning. All 129 motions are
+**The real-robot blue-noise plan** `scan_tsp_real_bn_261214.yaml` (2026-12-14,
+order `alternate`): 91 of 100 waypoints (4 dropped for line of sight, 5 with
+no IK), 94.6 s of motion at speed 1.0, 10 min of planning. All 92 motions are
 Pilz PTP, no OMPL segment (`metrics.ompl_segments: 0`).
+
+The earlier plan `scan_tsp_real_bn_1.yaml` (2026-10-21) has 128 of 140
+waypoints and 124.5 s of motion. Its points are kept in
+`scan_waypoints_blue_noise_backup261214.yaml`: to execute it, set
+`waypoints_file` to that file (or copy it over
+`scan_waypoints_blue_noise.yaml`).
 
 How the node uses the file: every direction becomes
 `center + radius × direction` in `planning.global_frame` (`world`, the robot

@@ -10,8 +10,8 @@ CONFIG_PATH = Path(
     "ur_automata_bringup/config/automata_config.yaml"
 )
 
-TOTAL_POINTS = 140
-EQUATOR_POINTS = 20
+TOTAL_POINTS = 100
+EQUATOR_POINTS = 18
 # Equator ring raised by this angle: at 0 deg the line of sight grazes the disk top face.
 EQUATOR_ELEVATION_DEG = 1.0
 ITERATIONS = 100

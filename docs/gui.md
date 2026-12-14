@@ -30,7 +30,7 @@ everything is in one column.
 
 ## Typical run
 
-1. Write the sequence name (a file in `recordings/`, e.g. `scan_tsp_real_bn_1`;
+1. Write the sequence name (a file in `recordings/`, e.g. `scan_tsp_real_bn_261214`;
    `.yaml` is added, a full path is reduced to the file name). The grey text in
    the empty field is only an example.
 2. Choose **Execute**, set the speed, press **Avvia**.

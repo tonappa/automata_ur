@@ -272,7 +272,7 @@ Details: [docs/configuration.md](docs/configuration.md).
 automata_ur/
 ├── docker/ · docker-compose.yaml · run.sh    Docker image and container
 ├── start_ursim_seccomp.sh                     URSim simulator (host)
-├── recordings/                                saved scan plans (real robot: scan_tsp_real_v3.yaml rings, scan_tsp_real_bn_1.yaml blue noise)
+├── recordings/                                saved scan plans (real robot: scan_tsp_real_v3.yaml rings, scan_tsp_real_bn_261214.yaml blue noise)
 ├── gui/                                       operator web GUI (host): scan_gui.py + index.html
 ├── docs/                                      detailed documentation
 └── src/
