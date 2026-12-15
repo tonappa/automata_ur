@@ -78,7 +78,7 @@ bool load_plan(const std::string & path, ScanPlan & plan, std::string & error)
     YAML::Node root = YAML::LoadFile(path);
     YAML::Node p = root["plan"];
     if (!p) {
-      error = path + ": no 'plan' section (a recording of scan_sequence_node, not a plan of scan_tsp_node)";
+      error = path + ": no 'plan' section (not a plan of scan_tsp_node)";
       return false;
     }
     PlanData & d = plan.data;

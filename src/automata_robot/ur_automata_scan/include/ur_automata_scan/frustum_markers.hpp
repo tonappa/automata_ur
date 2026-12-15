@@ -2,7 +2,6 @@
 
 // RViz camera frustums on the waypoints of a recorded scan, on
 // /scan_waypoints_markers: gray = not reached yet, green = reached.
-// Shared by scan_replay_node and scan_tsp_node.
 
 #include <chrono>
 #include <string>

@@ -35,6 +35,16 @@
         <joint name="wrist_2_joint" value="1.571"/>
         <joint name="wrist_3_joint" value="-1.571"/>
     </group_state>
+    <!-- Camera TCP on the north pole of the scan sphere (scan.radius above scan.center, looking down):
+         joint values of waypoint 0 in recordings/scan_tsp_real_bn_r20.yaml (radius 0.20). Update it when scan.center or scan.radius change. -->
+    <group_state name="north" group="ur_manipulator">
+        <joint name="elbow_joint" value="-1.46545"/>
+        <joint name="shoulder_lift_joint" value="-1.41340"/>
+        <joint name="shoulder_pan_joint" value="-0.87351"/>
+        <joint name="wrist_1_joint" value="-0.24756"/>
+        <joint name="wrist_2_joint" value="-0.43295"/>
+        <joint name="wrist_3_joint" value="-0.01656"/>
+    </group_state>
     <!-- Home of the wall-mounted robot (base roll -90 deg): only with that base pose. -->
     <group_state name="home_wall" group="ur_manipulator">
         <joint name="elbow_joint" value="-1.2217"/>

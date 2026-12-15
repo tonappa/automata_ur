@@ -27,18 +27,16 @@ planning:
 
 scan:
   center: [0.133, 0.375, 0.455]  # m, top face of the platform disk; keep |center| + radius below ~0.91 m
-  platform_sim: false   # true: simulated disk on 3 legs | false: the STL `platform_mesh`
   platform_mesh: platform02.stl  # in ur_automata_scene/meshes
-  table_margin: 0.0     # m, keep-out slab on the table (0.02 already loses the waypoints under the disk)
-  # Keep-out volumes around the real platform (m, platform_sim false only).
+  # Keep-out volumes around the platform (m).
   keepouts:
     stem_base: {enabled: true, diameter: 0.14, height: 0.10}
     stem:      {enabled: true, diameter: 0.08, height: 0.23}
     disk:      {enabled: true, diameter: 0.34, height: 0.005}
     riser:     {enabled: true, diameter: 0.34, height: 0.034}   # cylinder with the same center as the disk
     support:   {enabled: true, margin: 0.01}
-    # Hollow cylinder on the scan disk, same center as the riser: height = riser + 1 cm (0.5 cm above and below).
-    ring:      {enabled: true, inner_diameter: 0.21, outer_diameter: 0.22, height: 0.044}
+    # Hollow cylinder on the scan disk, same center as the riser: height = riser + 2 cm (1 cm above and below).
+    ring:      {enabled: true, inner_diameter: 0.21, outer_diameter: 0.22, height: 0.054}
 
   # Cell walls in the global frame (m, 0 = none), never in front.
   # Limits: back_y >= -0.42 (elbow at home), right_x >= 0.75 (end effector at lower_scan_ready).
@@ -47,26 +45,12 @@ scan:
     left_x: -0.52
     right_x: 0.76
     top_z: 0.97     # ceiling: above the highest waypoint plus the end effector
-  radius: 0.25              # m
+  radius: 0.20              # m
   hemisphere: full          # upper | lower | full (upper first)
-  direction: latitudinal    # latitudinal | longitudinal
-  # Waypoints from relaxed_blue_noise.py instead of the rings below ("" = rings), e.g.
-  # /home/ros/ur/src/automata_robot/ur_automata_bringup/config/scan_waypoints_blue_noise.yaml
-  #waypoints_file: ""
+  # Waypoints written by relaxed_blue_noise.py (number of points: TOTAL_POINTS in the script).
   waypoints_file: /home/ros/ur/src/automata_robot/ur_automata_bringup/config/scan_waypoints_blue_noise.yaml
 
-  # No waypoints within this angle of the equator (deg).
-  equator_exclusion_upper_deg: 1.0
-  equator_exclusion_lower_deg: 10.0
-
-  num_rings: 4              # latitudinal: rings between pole and equator
-  points_per_ring: 15
-  num_arc: 5                # longitudinal: meridians
-  points_per_arc: 4
-
   lock_pitch: false      # true: camera X axis horizontal; false: rotation about the optical axis searched
-  stagger_rings: true    # even rings shifted by half a step
-  adaptive_rings: true   # points per ring scale with sin(theta)
   occlusion_check: true  # drop IK solutions where the arm hides the platform disk
   occlusion_disk_radius: 0.15   # m
   occlusion_margin: 0.01        # m, closest a link may come to a line of sight
@@ -80,7 +64,7 @@ scan:
 
   enum_ik_timeout: 0.003    # s per IK call of the candidate enumeration
 
-  # Planner chain per segment, first success wins: pilz_circ | pilz_ptp | ompl.
+  # Planner chain per segment, first success wins: pilz_ptp | ompl.
   planners: [pilz_ptp, ompl]
   ompl_algorithm: RRTstar
   planning_time: 15.0                 # s per OMPL request
@@ -89,13 +73,8 @@ scan:
   planning_attempts: 3                # parallel OMPL attempts, the best path is kept
 
   # Visit order (docs/scan.md, "Sectors and arm swings").
-  sectors: 4                # azimuth slices per hemisphere, 0 = ring by ring
+  sectors: 4                # azimuth slices per hemisphere, 0 = order of the waypoints file
   sector_offset_deg: 45.0
-  joint_cost_weight: 0.1    # DP cost = elbow path + TCP path (m) + this x joint distance (rad)
-  swing_threshold_m: 0.25   # elbow travel counted as an arm swing
-
-  # Recording of scan_sequence_node (record:=true), played by scan_replay_node.
-  recording_file: /home/ros/ur/recordings/scan_sequence.yaml
 
 # Orchestrator interface (orchestrator_interface, std_msgs/String with JSON). The MQTT
 # names in mqtt_bridge.yaml contain `name`: change both together. Messages in docs/mqtt.md.

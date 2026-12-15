@@ -20,41 +20,6 @@ namespace ur_automata_scene {
 
 namespace {
 
-// Rotation that turns the Z axis toward p1 -> p2 (MoveIt cylinders lie along Z).
-static geometry_msgs::msg::Quaternion rotation_z_to(const Eigen::Vector3d &p1,
-                                                    const Eigen::Vector3d &p2) {
-  Eigen::Vector3d direction = (p2 - p1).normalized();
-  Eigen::Vector3d z_axis(0.0, 0.0, 1.0);
-  double cos_angle = z_axis.dot(direction);
-
-  geometry_msgs::msg::Quaternion result;
-  if (cos_angle > 1.0 - 1e-9) {
-    result.x = 0.0;
-    result.y = 0.0;
-    result.z = 0.0;
-    result.w = 1.0;
-    return result;
-  }
-  if (cos_angle < -1.0 + 1e-9) {
-    result.x = 1.0;
-    result.y = 0.0;
-    result.z = 0.0;
-    result.w = 0.0;
-    return result;
-  }
-
-  Eigen::Vector3d axis = z_axis.cross(direction).normalized();
-  double angle = std::acos(cos_angle);
-  Eigen::AngleAxisd axis_angle(angle, axis);
-  Eigen::Quaterniond q(axis_angle);
-
-  result.x = q.x();
-  result.y = q.y();
-  result.z = q.z();
-  result.w = q.w();
-  return result;
-}
-
 static geometry_msgs::msg::Quaternion identity_quat() {
   geometry_msgs::msg::Quaternion q;
   q.x = 0.0;
@@ -118,7 +83,6 @@ build_scan_scene(const std::string &global_frame, const Eigen::Vector3d &center,
                  const rclcpp::Time &stamp, const SceneOptions &opt) {
   moveit_msgs::msg::PlanningScene scene;
   scene.is_diff = true;
-  const bool platform_sim = opt.platform_sim;
 
   shape_msgs::msg::SolidPrimitive table_shape;
   table_shape.type = shape_msgs::msg::SolidPrimitive::BOX;
@@ -199,83 +163,35 @@ build_scan_scene(const std::string &global_frame, const Eigen::Vector3d &center,
   std::string package_path =
       ament_index_cpp::get_package_share_directory("ur_automata_scene");
 
-  // Platform: simulated disk + 3 legs, or the STL of the real one.
-  moveit_msgs::msg::CollisionObject support, leg1, leg2, leg3;
+  // Platform: the STL of the real one.
+  std::string platform_mesh_path =
+      "file://" + package_path + "/meshes/" + opt.platform_mesh;
+
   moveit_msgs::msg::CollisionObject platform;
+  platform.header.frame_id = global_frame;
+  platform.header.stamp = stamp;
+  platform.id = "platform";
+  platform.operation = moveit_msgs::msg::CollisionObject::ADD;
 
-  if (platform_sim) {
-    shape_msgs::msg::SolidPrimitive disk_shape;
-    disk_shape.type = shape_msgs::msg::SolidPrimitive::CYLINDER;
-    disk_shape.dimensions = {0.008, 0.15};
-    support = make_obj("support", disk_shape, center, identity_quat(),
-                       global_frame, stamp);
+  // STL in mm
+  shape_msgs::msg::Mesh platform_mesh =
+      load_mesh_msg(platform_mesh_path, 0.001);
+  platform.meshes.push_back(platform_mesh);
 
-    const double leg_height = 0.36;
-    const double leg1_height = 0.23;
-    const double leg_radius = 0.02;
-    const double table_z = -0.015;
-
-    Eigen::Vector3d leg1_bottom(-0.40, 0.60, table_z);
-    Eigen::Vector3d leg1_top(-0.40, 0.60, table_z + leg1_height);
-    Eigen::Vector3d leg1_mid = (leg1_bottom + leg1_top) * 0.5;
-
-    Eigen::Vector3d leg3_start(center.x(), center.y() + 0.15, center.z());
-    double angle_45 = 45.0 * M_PI / 180.0;
-    double angle_down = 5.0 * M_PI / 180.0;
-    Eigen::Vector3d leg3_dir(-std::sin(angle_45) * std::cos(angle_down),
-                             std::cos(angle_45) * std::cos(angle_down),
-                             -std::sin(angle_down));
-    Eigen::Vector3d leg3_end = leg3_start + leg_height * leg3_dir;
-    Eigen::Vector3d leg3_mid = (leg3_start + leg3_end) * 0.5;
-
-    shape_msgs::msg::SolidPrimitive leg1_shape;
-    leg1_shape.type = shape_msgs::msg::SolidPrimitive::CYLINDER;
-    leg1_shape.dimensions = {leg1_height, leg_radius};
-    leg1 = make_obj("leg1", leg1_shape, leg1_mid,
-                    rotation_z_to(leg1_bottom, leg1_top), global_frame, stamp);
-
-    double leg2_length = (leg1_top - leg3_end).norm();
-    shape_msgs::msg::SolidPrimitive leg2_shape;
-    leg2_shape.type = shape_msgs::msg::SolidPrimitive::CYLINDER;
-    leg2_shape.dimensions = {leg2_length, leg_radius};
-    Eigen::Vector3d leg2_mid = (leg1_top + leg3_end) * 0.5;
-    leg2 = make_obj("leg2", leg2_shape, leg2_mid,
-                    rotation_z_to(leg3_end, leg1_top), global_frame, stamp);
-
-    shape_msgs::msg::SolidPrimitive leg3_shape;
-    leg3_shape.type = shape_msgs::msg::SolidPrimitive::CYLINDER;
-    leg3_shape.dimensions = {leg_height, leg_radius};
-    leg3 = make_obj("leg3", leg3_shape, leg3_mid,
-                    rotation_z_to(leg3_start, leg3_end), global_frame, stamp);
-  } else {
-    std::string platform_mesh_path =
-        "file://" + package_path + "/meshes/" + opt.platform_mesh;
-
-    platform.header.frame_id = global_frame;
-    platform.header.stamp = stamp;
-    platform.id = "platform";
-    platform.operation = moveit_msgs::msg::CollisionObject::ADD;
-
-    // STL in mm
-    shape_msgs::msg::Mesh platform_mesh =
-        load_mesh_msg(platform_mesh_path, 0.001);
-    platform.meshes.push_back(platform_mesh);
-
-    // Pose such that the top face of the disk is at `center` (measures of
-    // platform02.stl: disk 0.20 m from the mesh origin along y, 0.445 m up).
-    geometry_msgs::msg::Pose platform_pose;
-    platform_pose.position.x = center.x();
-    platform_pose.position.y = center.y() + 0.20;
-    platform_pose.position.z = center.z() - 0.445;
-    Eigen::Quaterniond q_rot =
-        Eigen::AngleAxisd(-M_PI / 2.0, Eigen::Vector3d::UnitZ()) *
-        Eigen::AngleAxisd(M_PI / 2.0, Eigen::Vector3d::UnitX());
-    platform_pose.orientation.x = q_rot.x();
-    platform_pose.orientation.y = q_rot.y();
-    platform_pose.orientation.z = q_rot.z();
-    platform_pose.orientation.w = q_rot.w();
-    platform.mesh_poses.push_back(platform_pose);
-  }
+  // Pose such that the top face of the disk is at `center` (measures of
+  // platform02.stl: disk 0.20 m from the mesh origin along y, 0.445 m up).
+  geometry_msgs::msg::Pose platform_pose;
+  platform_pose.position.x = center.x();
+  platform_pose.position.y = center.y() + 0.20;
+  platform_pose.position.z = center.z() - 0.445;
+  Eigen::Quaterniond q_rot =
+      Eigen::AngleAxisd(-M_PI / 2.0, Eigen::Vector3d::UnitZ()) *
+      Eigen::AngleAxisd(M_PI / 2.0, Eigen::Vector3d::UnitX());
+  platform_pose.orientation.x = q_rot.x();
+  platform_pose.orientation.y = q_rot.y();
+  platform_pose.orientation.z = q_rot.z();
+  platform_pose.orientation.w = q_rot.w();
+  platform.mesh_poses.push_back(platform_pose);
 
   // Object to scan, on the disk.
   std::string mesh_path =
@@ -298,18 +214,14 @@ build_scan_scene(const std::string &global_frame, const Eigen::Vector3d &center,
   artefact.mesh_poses.push_back(mesh_pose);
 
   // Keep-out volumes: MoveIt collision checks are yes/no, so a safety margin
-  // is a larger object around the real obstacle.
-  const bool use_table_margin = opt.table_margin > 0.0;
-  moveit_msgs::msg::CollisionObject table_margin;
-
-  // Around the real platform only. From platform02.stl: stem axis 0.20 m
-  // behind `center` (+y), top of the base 0.379 m below `center`.
-  const bool use_stem_base = !platform_sim && opt.stem_base_enabled;
-  const bool use_stem      = !platform_sim && opt.stem_enabled;
-  const bool use_disk      = !platform_sim && opt.disk_enabled;
-  const bool use_riser     = !platform_sim && opt.riser_enabled;
-  const bool use_support   = !platform_sim && opt.support_enabled;
-  const bool use_ring      = !platform_sim && opt.ring_enabled &&
+  // is a larger object around the real obstacle. From platform02.stl: stem
+  // axis 0.20 m behind `center` (+y), top of the base 0.379 m below `center`.
+  const bool use_stem_base = opt.stem_base_enabled;
+  const bool use_stem      = opt.stem_enabled;
+  const bool use_disk      = opt.disk_enabled;
+  const bool use_riser     = opt.riser_enabled;
+  const bool use_support   = opt.support_enabled;
+  const bool use_ring      = opt.ring_enabled &&
                              opt.ring_outer_diameter > opt.ring_inner_diameter;
   moveit_msgs::msg::CollisionObject keepout_stem_base, keepout_stem, keepout_disk, keepout_riser,
                                     keepout_support, keepout_ring;
@@ -426,22 +338,9 @@ build_scan_scene(const std::string &global_frame, const Eigen::Vector3d &center,
                                global_frame, stamp);
   }
 
-  if (use_table_margin) {
-    // Starts at y = 0.12 so it does not touch the robot base (radius ~0.09).
-    const double y_min = 0.12;
-    const double y_max = center.y() + 0.50;
-    shape_msgs::msg::SolidPrimitive tm_shape;
-    tm_shape.type = shape_msgs::msg::SolidPrimitive::BOX;
-    tm_shape.dimensions = {1.0, y_max - y_min, opt.table_margin};
-    Eigen::Vector3d tm_pos(center.x(), (y_min + y_max) / 2.0, opt.table_margin / 2.0);
-    table_margin = make_obj("table_margin", tm_shape, tm_pos,
-                            identity_quat(), global_frame, stamp);
-  }
-
   scene.world.collision_objects.push_back(table);
   scene.world.collision_objects.push_back(target);
   scene.world.collision_objects.push_back(artefact);
-  if (use_table_margin)    scene.world.collision_objects.push_back(table_margin);
   if (use_stem_base)       scene.world.collision_objects.push_back(keepout_stem_base);
   if (use_stem)            scene.world.collision_objects.push_back(keepout_stem);
   if (use_disk)            scene.world.collision_objects.push_back(keepout_disk);
@@ -449,14 +348,7 @@ build_scan_scene(const std::string &global_frame, const Eigen::Vector3d &center,
   if (use_support)         scene.world.collision_objects.push_back(keepout_support);
   if (use_ring)            scene.world.collision_objects.push_back(keepout_ring);
 
-  if (platform_sim) {
-    scene.world.collision_objects.push_back(support);
-    scene.world.collision_objects.push_back(leg1);
-    scene.world.collision_objects.push_back(leg2);
-    scene.world.collision_objects.push_back(leg3);
-  } else {
-    scene.world.collision_objects.push_back(platform);
-  }
+  scene.world.collision_objects.push_back(platform);
   if (use_leftwall)  scene.world.collision_objects.push_back(leftwall);
   if (use_rightwall) scene.world.collision_objects.push_back(rightwall);
   if (use_backwall)  scene.world.collision_objects.push_back(backwall);
@@ -467,17 +359,7 @@ build_scan_scene(const std::string &global_frame, const Eigen::Vector3d &center,
   scene.object_colors.push_back(make_color("support_center", 1.0f, 0.0f, 0.0f));
   scene.object_colors.push_back(
       make_color("artefact", 0.75f, 0.75f, 0.75f, 0.7f));
-  if (platform_sim) {
-    scene.object_colors.push_back(make_color("support", 1.0f, 1.0f, 1.0f));
-    scene.object_colors.push_back(make_color("leg1", 1.0f, 1.0f, 1.0f));
-    scene.object_colors.push_back(make_color("leg2", 1.0f, 1.0f, 1.0f));
-    scene.object_colors.push_back(make_color("leg3", 1.0f, 1.0f, 1.0f));
-  } else {
-    scene.object_colors.push_back(make_color("platform", 0.8f, 0.8f, 0.85f));
-  }
-  if (use_table_margin) {
-    scene.object_colors.push_back(make_color("table_margin", 1.0f, 0.85f, 0.0f, 0.35f));
-  }
+  scene.object_colors.push_back(make_color("platform", 0.8f, 0.8f, 0.85f));
   if (use_stem_base) scene.object_colors.push_back(make_color("keepout_stem_base", 0.4f, 0.7f, 1.0f, 0.2f));
   if (use_stem)      scene.object_colors.push_back(make_color("keepout_stem",      0.4f, 0.7f, 1.0f, 0.2f));
   if (use_disk)      scene.object_colors.push_back(make_color("keepout_disk",      0.4f, 0.7f, 1.0f, 0.2f));

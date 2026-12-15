@@ -2,7 +2,7 @@
 
 After the 3D scan, the orchestrator asks for a hyperspectral (HSI) measurement
 of the same object. `hsi_node` moves the HSI sensor above the object, asks the
-HSI app for the measurement, waits for it and goes back home. The orchestrator
+HSI subsystem for the measurement, waits for it and goes back home. The orchestrator
 starts it with a `scan_hsi` event and sees the robot state `scanning_hsi`, then
 `ready` (see [docs/mqtt.md](../../../docs/mqtt.md)).
 
@@ -11,13 +11,13 @@ sequenceDiagram
     autonumber
     participant O as Orchestrator
     participant R as Robot (hsi_node)
-    participant H as HSI app
+    participant H as HSI subsystem
     O->>R: event  {"event":"scan_hsi","object_id":"object_1"}
     Note over R: accepted only when ready (in home)
     R->>O: status  {"state":"scanning_hsi"}  (every 2 s)
     Note over R: HSI 30 cm above the plate center, looking down
     R->>H: hsi/commands  acquire object_1, hsi pose
-    H-->>R: hsi/status  measure_complete (object_1)
+    H-->>R: automata/subsystem/imaging_hsi/status  measure_complete
     Note over R: back to home
     R->>O: status  {"state":"ready"}
 ```
@@ -55,8 +55,10 @@ The log prints the chosen rotation and the motion of each joint.
   `trajectory_scaling_factor × speed²`, as when the scan slows down its plan.
 - The scan lights stay off.
 - If a motion fails the robot tries to go back home and reports `ERROR`.
-- No timeout on the HSI app yet: the robot waits at the pose until
-  `measure_complete` arrives.
+- The wait ends at the first `measure_complete` received on `/hsi/status`
+  after the request. The `object` of the message is not compared for now (the
+  check is commented out in `hsi_node.cpp`).
+- No timeout yet: the robot waits at the pose until `measure_complete` arrives.
 
 ## Usage
 
@@ -70,8 +72,8 @@ Then, from the host:
 
 ```bash
 mosquitto_pub -t 'automata/subsystem/robot_second/event' -q 1 -m '{"event":"scan_hsi","source":"orchestrator","object_id":"object_1"}'
-# the HSI app is not ready yet: answer by hand when the robot is at the pose
-mosquitto_pub -t 'hsi/status' -m '{"state": "measure_complete", "object": "object_1"}'
+# without the HSI subsystem (broker on this PC): answer by hand when the robot is at the pose
+mosquitto_pub -t 'automata/subsystem/imaging_hsi/status' -m '{"state": "measure_complete", "object": "object_1"}'
 ```
 
 Without any answer: `hsi.wait_for_hsi: false` in `automata_config.yaml` (the
@@ -84,5 +86,5 @@ ros2 launch ur_automata_hsi hsi.launch.py
 ```
 
 Settings in the `hsi:` section of `automata_config.yaml`; MQTT topics in
-`mqtt_bridge.yaml`; message format for the HSI app in
+`mqtt_bridge.yaml`; message format for the HSI subsystem in
 [docs/mqtt.md](../../../docs/mqtt.md).

@@ -1,17 +1,23 @@
-# ur_automata_scan_tsp — experimental scan planner
+# ur_automata_scan_tsp — scan planner and executor
 
-Experimental alternative to `scan_sequence_node` (package `ur_automata_scan`),
-kept separate so it can be compared with it without changing it. It chooses
-**both the visit order of the waypoints and the IK configuration used at each
-waypoint** to reduce the total motion time, plans the whole scan once with
-MoveIt **without moving the robot**, saves the order and the full trajectory,
-and replays them in later runs after checking that they still fit the cell.
+`scan_tsp_node` is the scan of the cell. It chooses **both the visit order of
+the waypoints and the IK configuration used at each waypoint** to reduce the
+total motion time, plans the whole scan once with MoveIt **without moving the
+robot**, saves the order and the full trajectory, and replays them in later
+runs after checking that they still fit the cell.
 
-`ur_automata_scan` is not modified: this package links its installed libraries
+The package links the libraries of `ur_automata_scan`
 (`sphere_waypoint_generator`, `scan_sequence_planner`, `scan_recording`) and
-headers (`planning_scene_client.hpp`). The candidate filters and the planner
-chain of `scan_sequence_node` are static functions inside that node, so they are
-copied in `src/scan_common.cpp` with the same logic.
+its headers (`planning_scene_client.hpp`, `frustum_markers.hpp`). The candidate
+filters and the planner chain are in `src/scan_common.cpp`.
+
+| file | content |
+|---|---|
+| `src/scan_tsp_node.cpp` | parameters, planning rounds, plan checks, execution with the photo handshake |
+| `src/scan_common.cpp` | line of sight, IK candidates, platform visibility, straight-line check, planner chain |
+| `src/tsp_planning.cpp` | PTP time estimate, costs, lazy DP |
+| `src/route_solver.cpp` | TSP and generalized TSP with OR-Tools |
+| `src/plan_file.cpp` | the `plan:` section of the plan file |
 
 ## Method
 
@@ -22,36 +28,35 @@ that order, the configuration of each task (a shortest path in a layered graph).
 
 `mode:=plan` does:
 
-1. **IK candidates**: every valid configuration of every waypoint, with the same
-   filters as `scan_sequence_node` (pitch × IK branches, scene collisions,
-   whole platform visible, line of sight, slow retry, fallback points). The
-   waypoints are the same list, numbered like the `#N` of its table, or come
-   from the blue-noise file of `scan.waypoints_file` (see
-   [docs/scan.md](../../../docs/scan.md#waypoint-layouts-rings-or-blue-noise)).
+1. **IK candidates**: every valid configuration of every waypoint (pitch × IK
+   branches, scene collisions, whole platform visible, line of sight, slow
+   retry, fallback points). The waypoints come from the blue-noise file of
+   `scan.waypoints_file` and are numbered in the sector order (see
+   [docs/scan.md](../../../docs/scan.md#waypoints-blue-noise)).
 2. **Visit order**, `order:=`
-   - `alternate` (default, the best measured): starts from the solution of
-     `scan_sequence_node` (sector order + DP), then repeats: OR-Tools TSP on
-     the configurations chosen so far, DP on the new order. A step is kept
-     only if the estimated cost goes down.
+   - `alternate` (default, the best measured): starts from the sector order
+     with its DP solution, then repeats: OR-Tools TSP on the configurations
+     chosen so far, DP on the new order. A step is kept only if the estimated
+     cost goes down.
    - `tsp` (RoboTSP-like): OR-Tools routing solver on the waypoints, from the
      current state to the home pose. Cost of i → j = the cheapest pair of their
      candidates.
    - `gtsp` (joint search): OR-Tools on **all** the candidates, one cluster per
      waypoint (generalized TSP, one node per cluster): order and configuration
      are chosen together.
-   - `sectors`: the order of `scan_sequence_node` (sector by sector), as a
-     reference for the effect of the order alone.
+   - `sectors`: the sector order alone, as a reference for the effect of the
+     order.
 3. **Configurations for that order**: the layered DP of `ur_automata_scan`
-   (`choose_sequence`), with the same lazy check of the straight joint-space
+   (`choose_sequence`), with a lazy check of the straight joint-space
    segments; the return to home is its last layer.
 4. **MoveIt**: every segment is planned with the planner chain of
    `automata_config.yaml` (`planners`, retries, recovery pose when nothing is
-   found, Pilz CIRC only from a waypoint of the sphere, as in
-   `scan_sequence_node`). The planned durations are measured.
+   found). The planned durations are measured.
 5. **Refinement**: the measured durations replace the estimates (segments
    that go to OMPL are the badly estimated ones), steps 2–4 run again and only
    new segments are planned. It stops after `refine_iterations` rounds or when
-   the sequence does not change; the best measured plan is saved.
+   the sequence does not change; the best measured plan is saved (more
+   waypoints reached first, then the shorter time).
 
 Costs are durations. The estimate of a segment is the time of a Pilz PTP
 motion on the straight joint line: trapezoidal (or triangular) profile per
@@ -76,9 +81,9 @@ colcon build --packages-select ur_automata_scan_tsp --cmake-args -DCMAKE_CXX_FLA
 source install/setup.bash
 ```
 
-**Plan and save** (the calibration of this method). The robot does not move,
-so Play on the teach pendant is not needed; the bring-up must be running and the
-robot must be in the pose the scans will start from, normally `home`.
+**Plan and save.** The robot does not move, so Play on the teach pendant is
+not needed; the bring-up must be running and the robot must be in the pose the
+scans will start from, normally `home`.
 
 ```bash
 ros2 launch ur_automata_scan_tsp scan_tsp.launch.py mode:=plan \
@@ -87,19 +92,16 @@ ros2 launch ur_automata_scan_tsp scan_tsp.launch.py mode:=plan \
 
 There is no `/start` to call: the node computes, prints the summary, saves the
 file and exits. In the summary look at `Tempo della traiettoria` (the duration
-of the scan you will get) and `tratti OMPL` (the fewer the better: 1 or 2 in the
-good runs).
+of the scan you will get) and `tratti OMPL` (the fewer the better).
 
-Plan to a **new file**, not to the default one. Without `plan_file:=` the node
-writes `recordings/scan_tsp.yaml`, which is the versioned plan, and the result
-changes from one run to the next (90.8 s and 96.4 s in the two runs made).
-Compare, then copy the new file over `scan_tsp.yaml` only if it is better; if
-the versioned plan is overwritten by mistake, `git checkout recordings/scan_tsp.yaml`
-brings it back.
+`plan_file` is required (the node exits with `plan_file is empty`). Always
+plan to a **new file**: the result changes from one run to the next (90.8 s
+and 96.4 s in two runs with the same settings). Compare, then execute the
+better one.
 
-Time of `mode:=plan` (two runs, robot never moving):
+Time of `mode:=plan` (robot never moving):
 
-| phase | run 1 | run 2 |
+| phase | URSim, 82 waypoints, run 1 | run 2 |
 |---|---|---|
 | IK candidates | 32.4 s | 35.8 s |
 | visit order (OR-Tools) | 215.9 s | 204.3 s |
@@ -107,14 +109,15 @@ Time of `mode:=plan` (two runs, robot never moving):
 | motion planning (MoveIt) | 108.0 s | 169.9 s |
 | **total** | **356.5 s** | **410.1 s** |
 
-So 6–7 minutes; the motion planning is the part that changes most, because
-every segment that goes to OMPL takes 15 s or more.
+The motion planning is the part that changes most, because every segment that
+goes to OMPL takes 15 s or more. The plan in use on the real robot (100
+waypoints, 4 rounds) took 597 s.
 
-Plan again only when the cell changes: platform, walls, sphere center or
-radius, end effector or TCP, base pose, the settings that decide the waypoints,
-or `trajectory_scaling_factor`. If it is forgotten, `mode:=execute` notices,
-lists what changed and does not move. To go slower no new plan is needed: pass
-`speed:=` to `mode:=execute`.
+Plan again only when the cell changes: platform, walls, keep-outs, sphere
+center or radius, end effector or TCP, base pose, calibration, the waypoints
+file, the scan settings or `trajectory_scaling_factor`. If it is forgotten,
+`mode:=execute` notices, lists what changed and does not move. To go slower no
+new plan is needed: pass `speed:=` to `mode:=execute`.
 
 Other orders, for comparison:
 
@@ -128,11 +131,11 @@ start state of the plan, it first goes there with a planned motion (Pilz PTP,
 then OMPL RRTConnect), not counted in the execution time:
 
 ```bash
-ros2 launch ur_automata_scan_tsp scan_tsp.launch.py mode:=execute
+ros2 launch ur_automata_scan_tsp scan_tsp.launch.py mode:=execute plan_file:=/home/ros/ur/recordings/scan_tsp_real_bn_261214.yaml
 ros2 topic pub --once /scan3d/start std_msgs/msg/String "{data: object_1}"
 ros2 service call /scan_tsp_node/pause std_srvs/srv/Trigger {}   # stops after the current motion
 ros2 service call /scan_tsp_node/start std_srvs/srv/Trigger {}   # resumes
-ros2 launch ur_automata_scan_tsp scan_tsp.launch.py mode:=execute speed:=0.5   # half speed, same path
+ros2 launch ur_automata_scan_tsp scan_tsp.launch.py mode:=execute plan_file:=/home/ros/ur/recordings/scan_tsp_real_bn_261214.yaml speed:=0.5   # half speed, same path
 ```
 
 **Photo handshake.** As `std_msgs/String`. `acquire` and `status` are bridged
@@ -148,43 +151,56 @@ by the one-command launcher, by hand when this launch file is used on its own):
 | `/scan3d/acquire` | out | `start_process: object_3`, once at the end of a complete scan |
 | `/scan3d/status` | in | camera state (JSON): `measure_complete` with the same object and waypoint → next waypoint |
 | `/scan3d/done` | out | `scan3D object_3` at the end (`scan3D object_3 ERROR` if interrupted) |
+| `/scan3d/light` | out | `std_msgs/Bool`: scan lights on at the start, off at the end and when the node starts |
 
 The pose is the one of `ee_optical_frame` in the `world` frame (m, quaternion),
 read from the robot on the waypoint.
 The number `n` goes from 1 at the north pole to N at the south pole, from the
 top down, counterclockwise from +X at the same height, counting only the
-waypoints of the plan. The robot visits them in the TSP order, so the numbers come out of
-order. After `/scan3d/done` the node waits for the next object. Topic names and
-`wait_for_next` (false = do not wait for the camera) are in the `scan3d:`
-section of `automata_config.yaml`; MQTT topics, camera app and tests by hand are
-in [docs/mqtt.md](../../../docs/mqtt.md).
-
-This method and `scan_replay_node` use separate files (`recordings/scan_tsp.yaml`
-and `recordings/scan_sequence.yaml`): once both are calibrated, one can be run
-after the other in any order, with no new calibration.
+waypoints of the plan. The robot visits them in the planned order, so the
+numbers come out of order. After `/scan3d/done` the node waits for the next
+object. If a motion is not executed the scan ends with `ERROR` and the robot
+stays where it is. Topic names and `wait_for_next` (false = do not wait for the
+camera) are in the `scan3d:` section of `automata_config.yaml`; MQTT topics,
+camera app and tests by hand are in [docs/mqtt.md](../../../docs/mqtt.md).
 
 While executing, RViz shows a small camera frustum on every waypoint of the
 plan (topic `/scan_waypoints_markers`): gray = not reached yet, green =
 reached. The waypoints the plan does not reach are not drawn.
 
-Launch arguments: `mode` (plan | execute), `order` (alternate | tsp | gtsp |
-sectors), `plan_file` (default `/home/ros/ur/recordings/scan_tsp.yaml`),
-`tsp_time_limit` (s per OR-Tools solve, default 10), `refine_iterations`
-(default 3), `blocked_penalty_s` (default 10), `tsp_check_neighbours` (default
-10), `start_tolerance_rad` (default 0.01), `speed` (execute only: 1.0 = as
-planned, 0.5 = half speed, same path; values above 1.0 are refused). All the scan settings come from
-`automata_config.yaml`, like `scan_sequence_node`.
+Launch arguments: `mode` (plan | execute, default plan), `order` (alternate |
+tsp | gtsp | sectors), `plan_file` (full path, required), `tsp_time_limit`
+(s per OR-Tools solve, default 10), `refine_iterations` (default 3),
+`blocked_penalty_s` (default 10), `tsp_check_neighbours` (default 10),
+`start_tolerance_rad` (default 0.01), `speed` (execute only: 1.0 = as planned,
+0.5 = half speed, same path; values above 1.0 are refused). All the scan
+settings come from `automata_config.yaml`.
+
+Unit tests (they do not touch the robot):
+
+```bash
+colcon build --packages-select ur_automata_scan ur_automata_scan_tsp --cmake-args -DCMAKE_CXX_FLAGS="-w" -DBUILD_TESTING=ON
+colcon test --packages-select ur_automata_scan ur_automata_scan_tsp && colcon test-result --verbose
+```
 
 ## Results
 
-URSim, table cell, start and end in `home`, `trajectory_scaling_factor` 0.4.
-Every run reaches 77 of 82 waypoints. Motion time = sum of the planned
-trajectory durations, return to home included.
+**Real UR5**, plan in use `recordings/scan_tsp_real_bn_261214.yaml`
+(2026-12-14, blue noise, radius 0.25 m, `order:=alternate`): 91 of 100
+waypoints, 92 motions all Pilz PTP, no OMPL segment, 94.6 s of motion at
+`speed` 1.0, 187.0 rad of joint travel.
+
+**URSim**, table cell, 82 waypoints on rings (the earlier layout), radius
+0.30 m, start and end in `home`, `trajectory_scaling_factor` 0.4. Every run
+reaches 77 of 82 waypoints. Motion time = sum of the planned trajectory
+durations, return to home included. The first two rows are the earlier sector
+method (it planned sector by sector while moving and replayed the recording;
+removed from the repo on 2026-12-14).
 
 | method | motion time | joint travel | OMPL segments |
 |---|---|---|---|
-| `scan_sequence_node`, calibration of 2026-09-29 | 129.2 s | 255.5 rad | 3 |
-| `scan_sequence_node`, calibration of 2026-09-30 | 115.0 s | 223.8 rad | 5 |
+| first sector method, calibration of 2026-09-29 | 129.2 s | 255.5 rad | 3 |
+| first sector method, calibration of 2026-09-30 | 115.0 s | 223.8 rad | 5 |
 | `order:=sectors` | 129.4 s | 275.8 rad | 7 |
 | `order:=tsp tsp_check_neighbours:=0` | 132.6 s | 278.3 rad | 9 |
 | `order:=tsp`, two runs | 92.6 s, 137.1 s | 176.0, 298.8 rad | 4, 8 |
@@ -199,22 +215,24 @@ trajectory durations, return to home included.
   i → j is the cheapest pair of candidates, which ignores that consecutive
   waypoints must use compatible IK branches.
 - `gtsp` has about 1800 nodes and OR-Tools does not converge in the time limit.
-- The same configuration of `scan_sequence_node` gave 129.2 s and 115.0 s in
-  two calibrations: the difference comes from the OMPL segments, which are
-  random.
+- The first sector method gave 129.2 s and 115.0 s in two calibrations with
+  the same configuration: the difference comes from the OMPL segments, which
+  are random.
 - The PTP estimate matches Pilz; the error of the estimate comes only from the
   segments that go to OMPL.
 
 `mode:=execute` of the 90.8 s plan (2026-09-30): loading 0.109 s, checks
 0.133 s, then the motions. A plan altered on purpose (platform moved by 5 cm,
-`scan_num_rings` 5 instead of 4) is refused with both reasons and the robot
-does not move. With `speed:=0.5` the same plan takes 181.7 s of motion
-(186.3 s measured from `/start` to the end).
+one waypoint setting changed) is refused with both reasons and the robot does
+not move. With `speed:=0.5` the same plan takes 181.7 s of motion (186.3 s
+measured from the start to the end).
 
 ## Plan file
 
-YAML, the same keys as the recordings of `scan_sequence_node` (so
-`scan_replay_node` can also play it) plus a `plan:` section:
+YAML with three parts: the header (group, end effector, frame, center, radius,
+waypoints reached), the `segments` (one trajectory per motion: joint
+positions, velocities and accelerations every 0.1 s, with the planned
+`camera_pose` at its end) and a `plan:` section:
 
 | key | used for |
 |---|---|
@@ -230,7 +248,8 @@ waypoint settings or positions, different scaling or joint limits, scene
 object moved (> 1 mm), missing
 or new, camera pose not matching the current model (> 2 mm / 1°), any
 trajectory point colliding with the current scene. Then it asks for a new
-`mode:=plan` and does not move.
+`mode:=plan` and does not move. Keys of `waypoint_params` that the node no
+longer has (plans made before 2026-12-14) are ignored.
 
 ## Dependencies and licenses
 

@@ -9,7 +9,7 @@ is the only file to edit for a normal setup. Every launch file reads it.
 
 ```yaml
 robot:
-  ip: 192.168.1.97                       # UR controller (URSim: 192.168.56.101)
+  ip: 192.168.5.97                       # UR controller (URSim: 192.168.56.101)
   type: ur5                              # ur3, ur3e, ur5, ur5e, ur10, ur10e, ur16e
   calibration_file: ur5_calibration.yaml # "" = nominal kinematics (URSim)
   base_xyz: [0.0, 0.0, 0.0]              # base pose in world (m)
@@ -29,7 +29,7 @@ planning:
 scan:                                    # sphere, waypoints, IK, planners, scene: see scan.md
   center: [0.133, 0.375, 0.455]
   radius: 0.25
-  waypoints_file: ""                     # "" = rings, or the blue-noise points file (scan.md)
+  waypoints_file: /home/ros/ur/src/automata_robot/ur_automata_bringup/config/scan_waypoints_blue_noise.yaml   # required
   ...
 
 orchestrator:                            # events in, robot state out: see mqtt.md
@@ -49,22 +49,29 @@ hsi:                                     # hyperspectral measurement: see ur_aut
   distance: 0.30                         # m above scan.center
   start_topic: /hsi/start
   ...
-  wait_for_hsi: true                     # false = no HSI app, wait wait_s at the pose
+  wait_for_hsi: true                     # false = no HSI subsystem, wait wait_s at the pose
 ```
 
 Notes:
 
 - `home_pose_name` / `lower_home_pose_name` must exist as `group_state` in
   `ur_automata_moveit_config/config/ur_automata.srdf` (`home`, `up`,
-  `lower_scan_ready`, `home_wall`). They are joint values, so they depend on the
+  `calibration`, `lower_scan_ready`, `north`, `home_wall`). They are joint values, so they depend on the
   base pose: `home_wall` for a wall-mounted robot.
 - `home_wall` holds the arm up along the wall with the forearm over the
   platform: with the base at the origin it would end up under the table.
+- `north` puts the camera TCP on the north pole of the scan sphere
+  (`scan.radius` above `scan.center`, looking down). It is not used by the
+  scan: it is a goal state for RViz (*Planning* → *Goal State* → `north`).
+  Its joint values come from the plan in use: update them when `scan.center`
+  or `scan.radius` change.
 - A non-zero `base_xyz` / `base_rpy` also adds a mounting wall behind the base
   in the scene. Example of a wall mount: `base_xyz: [0.133, -0.25, 0.455]`,
   `base_rpy: [-1.5708, 0, 0]`.
-- The YAML comments keep the history of the positions and settings that were
-  tried, with their results.
+- The positions and settings that were tried, with their results, are in
+  [scan.md](scan.md#settings-history).
+- The broker address and the MQTT topic names are not in this file: they are
+  in `mqtt_bridge.yaml`, in the same folder ([mqtt.md](mqtt.md#broker)).
 
 ## Digital I/O and scan lights
 
@@ -146,6 +153,7 @@ colcon test --packages-select ur_automata_scan ur_automata_scan_tsp && colcon te
 | `ur_automata_bringup ur_automata_bringup.launch.py` | **everything**: robot, MoveIt, scene, RViz, MQTT bridge, domain bridge, scan and HSI |
 | `ur_automata_bringup ur_automata_control.launch.py` | robot only: UR driver, controllers, digital I/O (`ur_io_ros2_manager`) |
 | `ur_automata_bringup ur_automata_moveit.launch.py` | MoveIt (`move_group`), RViz, collision scene |
+| `ur_automata_scene scene.launch.py` | only the node that loads the collision scene (included by the MoveIt launch) |
 | `ur_automata_scan_tsp scan_tsp.launch.py` | scan node, when the rest already runs |
 | `ur_automata_hsi hsi.launch.py` | HSI node, when the rest already runs |
 | `ur_automata_bringup mqtt_bridge.launch.py` | the ROS ↔ MQTT bridge and `orchestrator_interface` (included by the one-command launcher; by hand when the nodes above run on their own, with `use_scan:=false` or `use_hsi:=false` if one of them is not running) |
@@ -159,7 +167,7 @@ colcon test --packages-select ur_automata_scan ur_automata_scan_tsp && colcon te
 | `use_scan` | `true` | start the scan node when the scene is ready |
 | `use_hsi` | `true` | start the HSI node when the scene is ready (`use_scan:=false use_hsi:=false` = robot and MoveIt only) |
 | `mode` | `execute` | `execute` = load the plan and wait for objects · `plan` = compute a plan, the robot does not move |
-| `plan_file` | `recordings/scan_tsp_real.yaml` | plan to execute; **required** with `mode:=plan` (so an existing plan is never overwritten) |
+| `plan_file` | `/home/ros/ur/recordings/scan_tsp_real_bn_261214.yaml` | plan to execute, as a full path in the container; **required** with `mode:=plan` (so an existing plan is never overwritten). The default is `DEFAULT_PLAN_FILE` in the launch file |
 | `order` | `alternate` | `plan` only: `alternate`, `tsp`, `gtsp`, `sectors` |
 | `speed` | `0.4` | scan (`execute`) and HSI: fraction of the planned speed (max 1.0); velocities × speed, accelerations × speed² |
 | `use_domain_bridge` | `true` | send the TF of this robot to the other ROS domain ([domain_bridge.md](domain_bridge.md)); `false` when testing in URSim next to the real cell |
@@ -182,10 +190,15 @@ orchestrator interface start with them whenever one of the two is on.
 `ur_type` and the calibration must be the same for driver and MoveIt, otherwise
 the plans are computed on a different robot than the real one.
 
+The controllers are the ones of the driver
+(`ur_robot_driver/config/ur_controllers.yaml`): the workspace has no copy of
+that file.
+
 ### `scan_tsp.launch.py`
 
-`mode`, `order`, `plan_file`, `speed` as above (here `plan_file` defaults to
-`recordings/scan_tsp.yaml` and `speed` to 1.0), plus `tsp_time_limit`,
+`mode`, `order`, `plan_file`, `speed` as above (here `mode` defaults to
+`plan`, `speed` to 1.0 and `plan_file` has no default: the node exits with
+`plan_file is empty`), plus `tsp_time_limit`,
 `refine_iterations`, `blocked_penalty_s`, `tsp_check_neighbours`,
 `start_tolerance_rad`: see the
 [package README](../src/automata_robot/ur_automata_scan_tsp/README.md).
@@ -199,7 +212,7 @@ the plans are computed on a different robot than the real one.
 | image | `ur_ws:jazzy` |
 | container | `ur_container` |
 | workspace in the container | `/home/ros/ur` (the repo, mounted) |
-| network | `host` (ROS discovery, robot link, MQTT on localhost) |
+| network | `host` (ROS discovery, robot link, MQTT) |
 | `ROS_DOMAIN_ID` | `44` |
 
 ```bash

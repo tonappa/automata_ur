@@ -90,12 +90,6 @@ def generate_launch_description():
         "ur_automata.urdf.xacro",
     ])
 
-    controllers_file = PathJoinSubstitution([
-        FindPackageShare("ur_automata_bringup"),
-        "config",
-        "ur_automata_controllers.yaml",
-    ])
-
     upstream_control = PathJoinSubstitution([
         FindPackageShare("ur_robot_driver"),
         "launch",
@@ -115,7 +109,6 @@ def generate_launch_description():
                 "initial_joint_controller": LaunchConfiguration("initial_joint_controller"),
                 "use_mock_hardware": "false",
                 "description_file": description_file,
-                "controllers_file": controllers_file,
             }.items(),
         ),
         # Digital I/O <-> topics, mapping in ur_io_ros2_manager/config/config.yaml

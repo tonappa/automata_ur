@@ -1,12 +1,9 @@
-// Copied from ur_automata_scan/src/scan_sequence_node.cpp (see scan_common.hpp).
-
 #include "ur_automata_scan_tsp/scan_common.hpp"
 
 #include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
-#include <map>
 #include <memory>
 #include <set>
 
@@ -14,7 +11,6 @@
 #include <geometric_shapes/body_operations.h>
 #include <geometric_shapes/shapes.h>
 #include <moveit_msgs/msg/move_it_error_codes.hpp>
-#include <moveit_msgs/msg/position_constraint.hpp>
 
 std::vector<double> build_pitch_offsets_rad(double range_deg, double step_deg)
 {
@@ -64,7 +60,7 @@ static bool is_scene_occluding(
   std::string & hit_object)
 {
   static const std::set<std::string> ignored_objects = {
-    "support_center", "artefact", "table_margin",
+    "support_center", "artefact",
     "keepout_stem_base", "keepout_stem", "keepout_disk", "keepout_riser", "keepout_support",
     "keepout_ring"};
   const double ignore_near_center = 0.03;   // m
@@ -446,38 +442,10 @@ bool resolve_planner(const std::string & name, const std::string & ompl_algorith
     out = {"ompl", ompl_algorithm + "kConfigDefault"};
   } else if (name == "pilz_ptp") {
     out = {"pilz_industrial_motion_planner", "PTP"};
-  } else if (name == "pilz_lin") {
-    out = {"pilz_industrial_motion_planner", "LIN"};
-  } else if (name == "pilz_circ") {
-    out = {"pilz_industrial_motion_planner", "CIRC", true};
   } else {
     return false;
   }
   return true;
-}
-
-// Pilz CIRC reads only the position of the "center" constraint; no primitives
-// on purpose, so ValidateSolution ignores it.
-moveit_msgs::msg::Constraints make_circ_center_constraint(
-  const std::string & frame, const std::string & link, const Eigen::Vector3d & center)
-{
-  moveit_msgs::msg::Constraints constraints;
-  constraints.name = "center";
-
-  moveit_msgs::msg::PositionConstraint pc;
-  pc.header.frame_id = frame;
-  pc.link_name = link;
-  pc.weight = 1.0;
-
-  geometry_msgs::msg::Pose center_pose;
-  center_pose.position.x = center.x();
-  center_pose.position.y = center.y();
-  center_pose.position.z = center.z();
-  center_pose.orientation.w = 1.0;
-  pc.constraint_region.primitive_poses.push_back(center_pose);
-
-  constraints.position_constraints.push_back(pc);
-  return constraints;
 }
 
 static std::string plan_error_name(int code)
@@ -499,60 +467,19 @@ static std::string plan_error_name(int code)
   }
 }
 
-// True if the last trajectory point is the joint target (CIRC may end on a
-// different IK branch than the one chosen by the DP).
-static bool trajectory_ends_at_target(
-  const moveit::planning_interface::MoveGroupInterface::Plan & plan,
-  const moveit::planning_interface::MoveGroupInterface & move_group)
-{
-  const auto & jt = plan.trajectory.joint_trajectory;
-  if (jt.points.empty()) return false;
-  const auto & last = jt.points.back().positions;
-  if (last.size() != jt.joint_names.size()) return false;
-
-  const moveit::core::JointModelGroup * jmg =
-    move_group.getRobotModel()->getJointModelGroup(move_group.getName());
-  if (jmg == nullptr) return false;
-
-  std::vector<double> target_values;
-  move_group.getJointValueTarget(target_values);
-  const std::vector<std::string> & target_names = jmg->getVariableNames();
-  if (target_values.size() != target_names.size()) return false;
-
-  std::map<std::string, double> target;
-  for (size_t k = 0; k < target_names.size(); ++k) target[target_names[k]] = target_values[k];
-
-  for (size_t k = 0; k < jt.joint_names.size(); ++k) {
-    auto it = target.find(jt.joint_names[k]);
-    if (it == target.end()) continue;
-    if (std::abs(wrap_pi(last[k] - it->second)) > 0.01) return false;
-  }
-  return true;
-}
-
 bool plan_with_fallback(moveit::planning_interface::MoveGroupInterface & move_group,
                         moveit::planning_interface::MoveGroupInterface::Plan & plan,
-                        const PlannerSetup & planners, bool allow_circ,
+                        const std::vector<PlannerChoice> & planners,
                         const rclcpp::Logger & logger, std::string * used_label)
 {
-  for (const PlannerChoice & choice : planners.chain) {
-    if (choice.is_circ && !allow_circ) continue;
-
+  for (const PlannerChoice & choice : planners) {
     move_group.setPlanningPipelineId(choice.pipeline);
     move_group.setPlannerId(choice.planner);
-    if (choice.is_circ) move_group.setPathConstraints(planners.circ_center);
 
     moveit::core::MoveItErrorCode code = move_group.plan(plan);
-    if (choice.is_circ) move_group.clearPathConstraints();
-
     if (code != moveit::core::MoveItErrorCode::SUCCESS) {
       RCLCPP_WARN(logger, "plan con %s fallito: %s",
                   choice.label().c_str(), plan_error_name(code.val).c_str());
-      continue;
-    }
-    if (choice.is_circ && !trajectory_ends_at_target(plan, move_group)) {
-      RCLCPP_WARN(logger, "plan con %s scartato: l'arco termina su un ramo IK diverso dal target",
-                  choice.label().c_str());
       continue;
     }
     if (used_label) *used_label = choice.label();

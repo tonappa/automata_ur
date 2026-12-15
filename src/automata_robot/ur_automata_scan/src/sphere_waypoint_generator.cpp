@@ -7,16 +7,6 @@
 #include <geometry_msgs/msg/pose.hpp>
 #include <yaml-cpp/yaml.h>
 
-// theta = polar angle (0 = north pole, PI = south pole), phi = azimuth.
-static Eigen::Vector3d sphere_point(
-  const Eigen::Vector3d & center, double radius, double theta, double phi)
-{
-  return center + Eigen::Vector3d(
-    radius * std::sin(theta) * std::cos(phi),
-    radius * std::sin(theta) * std::sin(phi),
-    radius * std::cos(theta));
-}
-
 // Pose at `position` with the Y axis (camera optical axis) toward `center`.
 static geometry_msgs::msg::Pose make_look_at_pose(
   const Eigen::Vector3d & position, const Eigen::Vector3d & center)
@@ -48,99 +38,6 @@ static geometry_msgs::msg::Pose make_look_at_pose(
   pose.orientation.z = q.z();
   pose.orientation.w = q.w();
   return pose;
-}
-
-// One hemisphere, from its pole toward the equator.
-static std::vector<geometry_msgs::msg::Pose> generate_hemisphere(
-  const Eigen::Vector3d & center,
-  double radius,
-  bool upper,
-  int direction,
-  int num_rings,
-  int points_per_ring,
-  int num_arc,
-  int points_per_arc,
-  double equator_exclusion,
-  bool stagger_rings,
-  bool adaptive_rings)
-{
-  std::vector<geometry_msgs::msg::Pose> poses;
-
-  double pole_theta = upper ? 0.0 : M_PI;
-  double sign       = upper ? 1.0 : -1.0;  // +1 grows theta, -1 shrinks it
-
-  double range = (M_PI / 2.0) - equator_exclusion;
-
-  poses.push_back(make_look_at_pose(sphere_point(center, radius, pole_theta, 0.0), center));
-
-  if (direction == SCAN_LATITUDINAL) {
-    // Serpentine: even rings are walked backward, no jump back to phi 0.
-    double d_theta = sign * range / num_rings;
-
-    for (int ring = 1; ring <= num_rings; ++ring) {
-      double theta = pole_theta + ring * d_theta;
-      bool reverse = (ring % 2 == 0);
-
-      // points_per_ring is the density at the equator.
-      int n_points = points_per_ring;
-      if (adaptive_rings) {
-        n_points = std::max(1, (int)std::round(points_per_ring * std::sin(theta)));
-      }
-
-      double half_step     = M_PI / n_points;
-      double stagger_offset = (stagger_rings && ring % 2 == 0) ? half_step : 0.0;
-
-      for (int pt = 0; pt < n_points; ++pt) {
-        int actual_pt = reverse ? (n_points - 1 - pt) : pt;
-        double phi = actual_pt * 2.0 * M_PI / n_points + stagger_offset;
-        poses.push_back(make_look_at_pose(sphere_point(center, radius, theta, phi), center));
-      }
-    }
-
-  } else {
-    // Serpentine: odd meridians go equator -> pole.
-    double d_theta = sign * range / points_per_arc;
-
-    for (int meridian = 0; meridian < num_arc; ++meridian) {
-      double phi = meridian * 2.0 * M_PI / num_arc;
-      bool reverse = (meridian % 2 == 1);
-
-      for (int pt = 1; pt <= points_per_arc; ++pt) {
-        int actual_pt = reverse ? (points_per_arc + 1 - pt) : pt;
-        double theta = pole_theta + actual_pt * d_theta;
-        poses.push_back(make_look_at_pose(sphere_point(center, radius, theta, phi), center));
-      }
-    }
-  }
-
-  return poses;
-}
-
-std::vector<geometry_msgs::msg::Pose> generate_waypoints(const ScanConfig & cfg)
-{
-  std::vector<geometry_msgs::msg::Pose> poses;
-
-  if (cfg.hemisphere == HEMISPHERE_UPPER || cfg.hemisphere == HEMISPHERE_FULL) {
-    std::vector<geometry_msgs::msg::Pose> upper = generate_hemisphere(
-      cfg.center, cfg.radius, true, cfg.direction,
-      cfg.num_rings, cfg.points_per_ring,
-      cfg.num_arc,   cfg.points_per_arc,
-      cfg.equator_exclusion_upper_rad, cfg.stagger_rings, cfg.adaptive_rings);
-
-    poses.insert(poses.end(), upper.begin(), upper.end());
-  }
-
-  if (cfg.hemisphere == HEMISPHERE_LOWER || cfg.hemisphere == HEMISPHERE_FULL) {
-    std::vector<geometry_msgs::msg::Pose> lower = generate_hemisphere(
-      cfg.center, cfg.radius, false, cfg.direction,
-      cfg.num_rings, cfg.points_per_ring,
-      cfg.num_arc,   cfg.points_per_arc,
-      cfg.equator_exclusion_lower_rad, cfg.stagger_rings, cfg.adaptive_rings);
-
-    poses.insert(poses.end(), lower.begin(), lower.end());
-  }
-
-  return poses;
 }
 
 bool load_waypoints_file(const std::string & path, const Eigen::Vector3d & center, double radius,

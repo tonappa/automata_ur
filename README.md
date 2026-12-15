@@ -38,7 +38,8 @@ Highlights:
 
 - 🗺️ **Planned once, executed many times.** The visit order (TSP with
   OR-Tools) and every motion are computed offline, checked against the cell and
-  saved. A scan of 77 waypoints takes about **90 s of motion**.
+  saved. The plan in use visits 91 waypoints in about **95 s of motion** at the
+  planned speed.
 - 🛡️ **Safe by design.** Before moving, the saved plan is checked against the
   current robot model and collision scene; if anything changed, the robot does
   not move and the reasons are listed.
@@ -53,7 +54,7 @@ Highlights:
 flowchart LR
     ORC["🧭 Orchestrator"]
     CAM["📷 Camera app<br/>(VimbaX)"]
-    HSIAPP["🌈 HSI app"]
+    HSIAPP["🌈 HSI subsystem"]
     BRK(("MQTT broker<br/>Mosquitto"))
 
     subgraph DOCKER["🐳 Docker container — ROS 2 Jazzy"]
@@ -69,7 +70,7 @@ flowchart LR
 
     ORC <-->|"automata/subsystem/robot_second<br/>event · status"| BRK
     CAM <-->|"vimbax/commands · status"| BRK
-    HSIAPP <-->|"hsi/commands · status"| BRK
+    HSIAPP <-->|"hsi/commands<br/>automata/subsystem/imaging_hsi/status"| BRK
     BRK <--> BRIDGE
     BRIDGE <-->|"/orchestrator/*"| ORCI
     ORCI -->|"start"| SCAN
@@ -113,7 +114,7 @@ sequenceDiagram
 | **PC** | Ubuntu 24.04 (any Linux with Docker should work), Ethernet link to the robot |
 | **Software on the host** | Docker Engine + `docker compose`, `nvidia-container-toolkit` (optional, see below), X11 for RViz, Mosquitto, Python 3 |
 | **Camera** | [mqtt_client_tutorial](https://github.com/GDqbrobotics/mqtt_client_tutorial) VimbaX app: a simulated camera (`--device sim`) or a real Allied Vision camera |
-| **HSI** | hyperspectral sensor app (in development): for now its answer is sent by hand with `mosquitto_pub`; message contract in [docs/mqtt.md](docs/mqtt.md) |
+| **HSI** | hyperspectral subsystem (developed by others): the robot sends the request on `hsi/commands` and waits for `measure_complete` on `automata/subsystem/imaging_hsi/status`; in the tests the answer is sent by hand with `mosquitto_pub`. Message contract in [docs/mqtt.md](docs/mqtt.md) |
 
 Everything ROS (ROS 2 Jazzy, MoveIt 2, UR driver, OR-Tools, MQTT bridge) is
 inside the Docker image: nothing ROS is installed on the host.
@@ -166,8 +167,14 @@ python3 -m venv ~/venvs/vimbax
 Everything is in **one file**:
 [`ur_automata_bringup/config/automata_config.yaml`](src/automata_robot/ur_automata_bringup/config/automata_config.yaml).
 For a new robot set at least `robot.ip`, `robot.type` and `robot.calibration_file`
-(see [docs/real_robot.md](docs/real_robot.md) for the calibration), then
-rebuild the config package:
+(see [docs/real_robot.md](docs/real_robot.md) for the calibration).
+
+The MQTT broker is `broker.host` in
+[`mqtt_bridge.yaml`](src/automata_robot/ur_automata_bringup/config/mqtt_bridge.yaml),
+in the same folder. It points to the broker of the cell (`192.168.5.21`): to
+try everything on one PC, as in the next step, set it to `localhost`.
+
+Then rebuild the config package:
 
 ```bash
 colcon build --packages-select ur_automata_bringup && source install/setup.bash
@@ -175,7 +182,7 @@ colcon build --packages-select ur_automata_bringup && source install/setup.bash
 
 ### 6. Run a scan
 
-Three terminals:
+Three terminals, with the broker on this PC (`broker.host: localhost`):
 
 **Terminal 1 — camera** (host)
 
@@ -209,14 +216,17 @@ accepted only while the robot sends `ready` on
 
 ```bash
 mosquitto_pub -t 'automata/subsystem/robot_second/event' -q 1 -m '{"event":"scan_hsi","source":"orchestrator","object_id":"object_1"}'
-# the HSI app is still in development: answer by hand when the robot is above the object
-mosquitto_pub -t 'hsi/status' -m '{"state": "measure_complete", "object": "object_1"}'
+# without the HSI subsystem: answer by hand when the robot is above the object
+mosquitto_pub -t 'automata/subsystem/imaging_hsi/status' -m '{"state": "measure_complete", "object": "object_1"}'
 ```
 
 **Or with the operator GUI** (host): `python3 ~/ur/gui/scan_gui.py`, then
 <http://localhost:8080>. It starts the bring-up, shows a popup until Play is
 pressed, sends the orchestrator messages and shows the progress of the scan:
 [docs/gui.md](docs/gui.md).
+
+> ⚠️ **On the broker of the cell** the orchestrator, the camera and the HSI
+> subsystem send these messages themselves: do not publish test messages there.
 
 > ⚠️ **First time on a real robot:** keep the emergency stop within reach, set
 > the speed slider on the pendant to 20–30 % and check in RViz that the scene
@@ -234,12 +244,12 @@ All `ros2` commands run in the container. A second shell in the same container:
 | run slower or faster (scan and HSI) | `… ur_automata_bringup.launch.py speed:=0.5` (max 1.0 = as planned) |
 | execute another plan | `… ur_automata_bringup.launch.py plan_file:=/home/ros/ur/recordings/<plan>.yaml` |
 | compute a new plan (robot does not move) | `… ur_automata_bringup.launch.py mode:=plan plan_file:=/home/ros/ur/recordings/<new>.yaml` |
-| plan in sectors instead of TSP | add `order:=sectors` (also `tsp`, `gtsp`; default `alternate`) |
-| use the blue-noise waypoints instead of the rings | `scan.waypoints_file` in the config, then plan and execute with that same setting: [docs/scan.md](docs/scan.md#waypoint-layouts-rings-or-blue-noise) |
+| try another visit order | add `order:=sectors` (also `tsp`, `gtsp`; default `alternate`) |
+| change the waypoints | `relaxed_blue_noise.py`, then a new plan: [docs/scan.md](docs/scan.md#waypoints-blue-noise) |
 | only robot + MoveIt, no scan and no HSI | `… ur_automata_bringup.launch.py use_scan:=false use_hsi:=false` |
 | HSI measurement | the `scan_hsi` event of the Quick start (robot `ready`) |
 | pause / resume a running scan | `ros2 service call /scan_tsp_node/pause std_srvs/srv/Trigger {}` · `…/start …` |
-| test without camera / HSI app | set `scan3d.wait_for_next: false` / `hsi.wait_for_hsi: false` in the config |
+| test without the camera / the HSI subsystem | set `scan3d.wait_for_next: false` / `hsi.wait_for_hsi: false` in the config |
 
 After **every** restart of the bring-up press **Play** on the pendant again.
 A new plan is needed only when the cell changes (platform, sphere, end effector,
@@ -254,9 +264,10 @@ is read by every launch file:
 |---|---|
 | `robot:` | controller IP, UR model, calibration file, base pose |
 | `planning:` | MoveIt group, TCP link, home poses, speed of the planning, RViz/scene on or off |
-| `scan:` | sphere center and radius, waypoints (rings or blue-noise file), IK and planner settings, platform mesh, keep-outs, walls |
+| `scan:` | sphere center and radius, waypoints file, IK and planner settings, platform mesh, keep-outs, walls |
+| `orchestrator:` | name of the robot in the status messages, status period, ROS topics of events and state |
 | `scan3d:` | ROS topics of the photo handshake and of the scan lights, `wait_for_next` |
-| `hsi:` | HSI distance above the object, speed, ROS topics, `wait_for_hsi` |
+| `hsi:` | HSI frames, distance above the object, ROS topics, `wait_for_hsi` |
 
 Robot digital I/O (e.g. the scan lights on DO0) is mapped to ROS topics in
 [`ur_io_ros2_manager/config/config.yaml`](src/utils/ur_io_ros2_manager/config/config.yaml).
@@ -272,16 +283,16 @@ Details: [docs/configuration.md](docs/configuration.md).
 automata_ur/
 ├── docker/ · docker-compose.yaml · run.sh    Docker image and container
 ├── start_ursim_seccomp.sh                     URSim simulator (host)
-├── recordings/                                saved scan plans (real robot: scan_tsp_real_v3.yaml rings, scan_tsp_real_bn_261214.yaml blue noise)
+├── recordings/                                saved scan plans (in use: scan_tsp_real_bn_261214.yaml)
 ├── gui/                                       operator web GUI (host): scan_gui.py + index.html
 ├── docs/                                      detailed documentation
 └── src/
     ├── automata_robot/
-    │   ├── ur_automata_bringup/        config file, launch files, RViz config
+    │   ├── ur_automata_bringup/        config files, launch files, RViz config, orchestrator interface
     │   ├── ur_automata_description/    URDF of the cell, end-effector mesh, camera TCP
     │   ├── ur_automata_moveit_config/  MoveIt configuration (SRDF, TRAC-IK, OMPL, Pilz)
     │   ├── ur_automata_scene/          collision scene: table, platform, object, keep-outs
-    │   ├── ur_automata_scan/           sphere waypoints (rings, blue-noise file + script), IK, sequence planner (library)
+    │   ├── ur_automata_scan/           blue-noise script, waypoint poses, sector order, DP, plan file format (libraries)
     │   ├── ur_automata_scan_tsp/       scan_tsp_node: plan and execute the scan
     │   └── ur_automata_hsi/            hsi_node: hyperspectral measurement above the object
     └── utils/
@@ -294,7 +305,7 @@ automata_ur/
 |---|---|
 | [docs/real_robot.md](docs/real_robot.md) | network, kinematic calibration, power-on sequence, first motion |
 | [docs/ursim.md](docs/ursim.md) | try everything in the official UR simulator |
-| [docs/mqtt.md](docs/mqtt.md) | MQTT topics and messages, camera and HSI apps, orchestrator rules |
+| [docs/mqtt.md](docs/mqtt.md) | MQTT topics and messages, broker, camera app, HSI subsystem, orchestrator rules |
 | [docs/scan.md](docs/scan.md) | how the scan is planned, all scan parameters, scene, measured results |
 | [docs/configuration.md](docs/configuration.md) | config file, launch arguments, what to rebuild after a change |
 | [docs/domain_bridge.md](docs/domain_bridge.md) | TF of this robot sent to the ROS domain of the other robot of the cell |
@@ -305,11 +316,12 @@ automata_ur/
 
 ## Known limitations
 
-- The robot waits for the camera and the HSI app **without a timeout**: if they
+- The robot waits for the camera and the HSI subsystem **without a timeout**: if they
   never answer, the robot stays where it is (stop it with Ctrl+C).
 - The orchestrator gets no error state: after an interrupted scan the robot
   stops sending its state until it is back in `home`.
-- The HSI app is in development: its messages are simulated by hand for now.
+- The HSI subsystem is developed by others: the run with the real one is still to be done, its answer is sent by hand in the tests.
+- The GUI talks to a broker on this PC: its simulated orchestrator works only with `broker.host: localhost`, and its *HSI measure_complete* button still uses the old topic `hsi/status` ([docs/gui.md](docs/gui.md)).
 - *Play* on the teach pendant is always manual (the GUI shows a popup until it is pressed).
 - On the real robot some scan motions vibrate; the cause is still being
   investigated ([troubleshooting](docs/troubleshooting.md#motion-vibrations)).

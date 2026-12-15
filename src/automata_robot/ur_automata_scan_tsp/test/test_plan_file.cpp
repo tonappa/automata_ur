@@ -36,7 +36,7 @@ static ScanPlan sample_plan()
   d.start_joints = {0.0, 0.0};
   d.visit_order = {1};
   d.waypoints = {{0.1, 0.2, 0.3, 0.0, 0.0, 0.0, 1.0}, {0.4, 0.5, 0.6, 0.0, 0.0, 0.0, 1.0}};
-  d.waypoint_params = {{"scan_num_rings", "4"}, {"scan_hemisphere", "full"}};
+  d.waypoint_params = {{"scan_sectors", "4"}, {"scan_hemisphere", "full"}};
   d.scaling = 0.4;
   d.max_velocity = {3.14, 3.14};
   d.max_acceleration = {5.0, 5.0};
@@ -46,7 +46,7 @@ static ScanPlan sample_plan()
 }
 
 // Plan section and recording come back the same; the file is still a valid
-// recording for scan_replay_node (load_recording ignores the plan section).
+// recording (load_recording ignores the plan section).
 TEST(PlanFile, RoundTripAndStillARecording)
 {
   const std::string path = "/tmp/test_scan_tsp_plan.yaml";
@@ -59,7 +59,7 @@ TEST(PlanFile, RoundTripAndStillARecording)
   EXPECT_EQ(plan.data.visit_order, (std::vector<int>{1}));
   ASSERT_EQ(plan.data.waypoints.size(), 2u);
   EXPECT_DOUBLE_EQ(plan.data.waypoints[1][2], 0.6);
-  EXPECT_EQ(plan.data.waypoint_params.at("scan_num_rings"), "4");
+  EXPECT_EQ(plan.data.waypoint_params.at("scan_sectors"), "4");
   EXPECT_DOUBLE_EQ(plan.data.scaling, 0.4);
   ASSERT_EQ(plan.data.scene.size(), 1u);
   EXPECT_EQ(plan.data.scene[0].id, "platform");
@@ -73,7 +73,7 @@ TEST(PlanFile, RoundTripAndStillARecording)
   std::remove(path.c_str());
 }
 
-// A plain recording of scan_sequence_node has no plan section: refused.
+// A plain recording has no plan section: refused.
 TEST(PlanFile, RejectsPlainRecording)
 {
   const std::string path = "/tmp/test_scan_tsp_recording.yaml";

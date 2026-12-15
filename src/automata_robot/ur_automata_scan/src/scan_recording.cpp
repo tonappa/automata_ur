@@ -27,8 +27,7 @@ bool save_recording(const std::string & path, const ScanRecording & rec, std::st
 {
   YAML::Emitter out;
   out.SetDoublePrecision(9);
-  out << YAML::Comment("Scan recording written by scan_sequence_node (record:=true). "
-                       "Play it back with scan_replay.launch.py.");
+  out << YAML::Comment("Scan plan written by scan_tsp_node (mode:=plan), executed with mode:=execute.");
   out << YAML::BeginMap;
   out << YAML::Key << "created"           << YAML::Value << rec.created;
   out << YAML::Key << "planning_group"    << YAML::Value << rec.planning_group;

@@ -156,8 +156,8 @@ struct PlanContext {
   MoveGroup * move_group = nullptr;
   const moveit::core::JointModelGroup * jmg = nullptr;
   moveit::core::RobotState * reference = nullptr;
-  PlannerSetup planners;
-  PlannerSetup retry_planners;
+  std::vector<PlannerChoice> planners;
+  std::vector<PlannerChoice> retry_planners;
   std::vector<double> retry_times;
   double planning_time = 5.0;
   rclcpp::Logger logger = rclcpp::get_logger("scan_tsp_node");
@@ -165,7 +165,7 @@ struct PlanContext {
 
 // Plans one motion between two joint configurations: planner chain, then retries.
 static bool plan_leg(PlanContext & ctx, const std::vector<double> & from, const std::vector<double> & to,
-                     bool allow_circ, Leg & leg)
+                     Leg & leg)
 {
   MoveGroup & mg = *ctx.move_group;
   moveit::core::RobotState start(*ctx.reference);
@@ -182,11 +182,11 @@ static bool plan_leg(PlanContext & ctx, const std::vector<double> & from, const 
   mg.setPlanningTime(ctx.planning_time);
 
   MoveGroup::Plan plan;
-  bool ok = plan_with_fallback(mg, plan, ctx.planners, allow_circ, ctx.logger, &leg.planner);
+  bool ok = plan_with_fallback(mg, plan, ctx.planners, ctx.logger, &leg.planner);
   for (double retry_time : ctx.retry_times) {
     if (ok) break;
     mg.setPlanningTime(retry_time);
-    ok = plan_with_fallback(mg, plan, ctx.retry_planners, allow_circ, ctx.logger, &leg.planner);
+    ok = plan_with_fallback(mg, plan, ctx.retry_planners, ctx.logger, &leg.planner);
   }
   mg.setPlanningTime(ctx.planning_time);
   if (!ok || plan.trajectory.joint_trajectory.points.empty()) return false;
@@ -234,7 +234,6 @@ int main(int argc, char ** argv)
   auto markers_pub = node->create_publisher<visualization_msgs::msg::MarkerArray>(
     "/scan_waypoints_markers", 10);
 
-  // Same names as scan_sequence_node, plus the plan ones.
   node->declare_parameter<std::string>("global_frame",              "world");
   node->declare_parameter<std::string>("planning_group",            "ur_manipulator");
   node->declare_parameter<std::string>("end_effector_link",         "ee_automata_tcp");
@@ -244,17 +243,8 @@ int main(int argc, char ** argv)
   node->declare_parameter<std::vector<double>>("scan_center",       {0.0, 0.4, 0.5});
   node->declare_parameter<double>     ("scan_radius",               0.35);
   node->declare_parameter<std::string>("scan_hemisphere",           "upper");
-  node->declare_parameter<std::string>("scan_direction",            "latitudinal");
-  node->declare_parameter<std::string>("scan_waypoints_file",       "");   // "" = rings from the generator
-  node->declare_parameter<int>        ("scan_num_rings",            4);
-  node->declare_parameter<int>        ("scan_points_per_ring",      8);
-  node->declare_parameter<int>        ("scan_num_arc",              6);
-  node->declare_parameter<int>        ("scan_points_per_arc",       5);
-  node->declare_parameter<double>     ("scan_equator_exclusion_upper_deg", 10.0);
-  node->declare_parameter<double>     ("scan_equator_exclusion_lower_deg", 10.0);
+  node->declare_parameter<std::string>("scan_waypoints_file",       "");   // unit directions, required
   node->declare_parameter<bool>       ("scan_lock_pitch",           true);
-  node->declare_parameter<bool>       ("scan_stagger_rings",        false);
-  node->declare_parameter<bool>       ("scan_adaptive_rings",       false);
   node->declare_parameter<bool>       ("scan_occlusion_check",      false);
   node->declare_parameter<double>     ("scan_occlusion_disk_radius", 0.15);
   node->declare_parameter<double>     ("scan_occlusion_margin",     0.01);
@@ -308,7 +298,6 @@ int main(int argc, char ** argv)
   const auto        center_vec      = node->get_parameter("scan_center").as_double_array();
   const double      radius          = node->get_parameter("scan_radius").as_double();
   const std::string hemi_str        = node->get_parameter("scan_hemisphere").as_string();
-  const std::string dir_str         = node->get_parameter("scan_direction").as_string();
   const std::string waypoints_file  = node->get_parameter("scan_waypoints_file").as_string();
   const bool        lock_pitch      = node->get_parameter("scan_lock_pitch").as_bool();
   const std::vector<std::string> planner_names = node->get_parameter("scan_planners").as_string_array();
@@ -348,52 +337,32 @@ int main(int argc, char ** argv)
   const double speed = node->get_parameter("speed").as_double();
   if (speed <= 0.0 || speed > 1.0) return fail("speed must be greater than 0 and at most 1.0.");
 
-  // Waypoints: same generator and parameters as scan_sequence_node.
   ScanConfig cfg;
   cfg.center = Eigen::Vector3d(center_vec[0], center_vec[1], center_vec[2]);
   cfg.radius = radius;
-  cfg.num_rings       = node->get_parameter("scan_num_rings").as_int();
-  cfg.points_per_ring = node->get_parameter("scan_points_per_ring").as_int();
-  cfg.num_arc         = node->get_parameter("scan_num_arc").as_int();
-  cfg.points_per_arc  = node->get_parameter("scan_points_per_arc").as_int();
-  cfg.equator_exclusion_upper_rad = node->get_parameter("scan_equator_exclusion_upper_deg").as_double() * M_PI / 180.0;
-  cfg.equator_exclusion_lower_rad = node->get_parameter("scan_equator_exclusion_lower_deg").as_double() * M_PI / 180.0;
-  cfg.stagger_rings  = node->get_parameter("scan_stagger_rings").as_bool();
-  cfg.adaptive_rings = node->get_parameter("scan_adaptive_rings").as_bool();
   if      (hemi_str == "upper") cfg.hemisphere = HEMISPHERE_UPPER;
   else if (hemi_str == "lower") cfg.hemisphere = HEMISPHERE_LOWER;
   else if (hemi_str == "full")  cfg.hemisphere = HEMISPHERE_FULL;
   else return fail("scan_hemisphere must be upper, lower or full.");
-  if      (dir_str == "latitudinal")  cfg.direction = SCAN_LATITUDINAL;
-  else if (dir_str == "longitudinal") cfg.direction = SCAN_LONGITUDINAL;
-  else return fail("scan_direction must be latitudinal or longitudinal.");
 
-  std::vector<geometry_msgs::msg::Pose> upper_pts, lower_pts;
-  if (!waypoints_file.empty()) {
-    std::string error;
-    if (!load_waypoints_file(waypoints_file, cfg.center, cfg.radius, upper_pts, lower_pts, error)) return fail(error);
-    if (cfg.hemisphere == HEMISPHERE_UPPER) lower_pts.clear();
-    if (cfg.hemisphere == HEMISPHERE_LOWER) upper_pts.clear();
-  } else if (cfg.hemisphere == HEMISPHERE_FULL) {
-    ScanConfig cfg_upper = cfg; cfg_upper.hemisphere = HEMISPHERE_UPPER;
-    ScanConfig cfg_lower = cfg; cfg_lower.hemisphere = HEMISPHERE_LOWER;
-    upper_pts = generate_waypoints(cfg_upper);
-    lower_pts = generate_waypoints(cfg_lower);
-  } else if (cfg.hemisphere == HEMISPHERE_UPPER) {
-    upper_pts = generate_waypoints(cfg);
-  } else {
-    lower_pts = generate_waypoints(cfg);
+  // Waypoints: the file written by relaxed_blue_noise.py.
+  if (waypoints_file.empty()) {
+    return fail("scan_waypoints_file is empty: set scan.waypoints_file in automata_config.yaml.");
   }
+  std::vector<geometry_msgs::msg::Pose> upper_pts, lower_pts;
+  std::string waypoints_error;
+  if (!load_waypoints_file(waypoints_file, cfg.center, cfg.radius, upper_pts, lower_pts, waypoints_error)) {
+    return fail(waypoints_error);
+  }
+  if (cfg.hemisphere == HEMISPHERE_UPPER) lower_pts.clear();
+  if (cfg.hemisphere == HEMISPHERE_LOWER) upper_pts.clear();
 
   // Saved with the plan and compared before executing it.
   std::map<std::string, std::string> waypoint_params;
-  for (const char * name : {"scan_hemisphere", "scan_direction", "scan_num_rings", "scan_points_per_ring",
-                            "scan_num_arc", "scan_points_per_arc", "scan_equator_exclusion_upper_deg",
-                            "scan_equator_exclusion_lower_deg", "scan_lock_pitch", "scan_stagger_rings",
-                            "scan_adaptive_rings", "scan_occlusion_check", "scan_occlusion_disk_radius",
-                            "scan_occlusion_margin", "scan_fallback_search", "scan_fallback_radius_mm",
-                            "scan_pitch_search_range_deg", "scan_pitch_search_step_deg",
-                            "scan_sectors", "scan_sector_offset_deg"}) {
+  for (const char * name : {"scan_hemisphere", "scan_lock_pitch", "scan_occlusion_check",
+                            "scan_occlusion_disk_radius", "scan_occlusion_margin", "scan_fallback_search",
+                            "scan_fallback_radius_mm", "scan_pitch_search_range_deg",
+                            "scan_pitch_search_step_deg", "scan_sectors", "scan_sector_offset_deg"}) {
     waypoint_params[name] = node->get_parameter(name).value_to_string();
   }
 
@@ -413,7 +382,7 @@ int main(int argc, char ** argv)
   move_group.setMaxAccelerationScalingFactor(scaling);
   move_group.setPlanningTime(planning_time);
   move_group.setNumPlanningAttempts(node->get_parameter("scan_planning_attempts").as_int());
-  move_group.setWorkspace(-0.75, -0.625, -0.25, +0.75, +1.125, +1.25);   // as scan_sequence_node
+  move_group.setWorkspace(-0.75, -0.625, -0.25, +0.75, +1.125, +1.25);
 
   const moveit::core::RobotModelConstPtr model = move_group.getRobotModel();
   const moveit::core::JointModelGroup * jmg = model->getJointModelGroup(planning_group);
@@ -609,7 +578,7 @@ int main(int argc, char ** argv)
     if (!reasons.empty()) {
       std::fprintf(stderr, "\nPiano NON riutilizzabile:\n");
       for (const std::string & r : reasons) std::fprintf(stderr, "  - %s\n", r.c_str());
-      std::fprintf(stderr, "Ripianificare: ros2 launch ur_automata_scan_tsp scan_tsp.launch.py mode:=plan\n");
+      std::fprintf(stderr, "Ripianificare con mode:=plan plan_file:=<nuovo file> (docs/scan.md).\n");
       return shutdown(1);
     }
     double motion_s = 0.0;
@@ -939,15 +908,14 @@ int main(int argc, char ** argv)
   ctx.logger = logger;
   for (const std::string & name : planner_names) {
     PlannerChoice choice;
-    if (resolve_planner(name, ompl_algorithm, choice)) ctx.planners.chain.push_back(choice);
+    if (resolve_planner(name, ompl_algorithm, choice)) ctx.planners.push_back(choice);
   }
-  if (ctx.planners.chain.empty()) {
+  if (ctx.planners.empty()) {
     std::fprintf(stderr, "No valid planner in scan_planners.\n");
     return shutdown(1);
   }
-  ctx.planners.circ_center = make_circ_center_constraint(global_frame, ee_link, cfg.center);
   ctx.retry_planners = ctx.planners;
-  for (PlannerChoice & choice : ctx.retry_planners.chain) {
+  for (PlannerChoice & choice : ctx.retry_planners) {
     if (choice.pipeline == "ompl") resolve_planner("ompl", retry_ompl_algorithm, choice);
   }
   std::map<std::pair<int, int>, Segment> planned;
@@ -975,8 +943,7 @@ int main(int argc, char ** argv)
     Leg leg;
     leg.label = label_of(b);
     leg.waypoint = (b >= 0) ? table.owner[b].first : -1;
-    const bool from_sphere = (a >= 0);   // CIRC only from a waypoint
-    if (plan_leg(ctx, joints_of(a), joints_of(b), from_sphere && b >= 0, leg)) {
+    if (plan_leg(ctx, joints_of(a), joints_of(b), leg)) {
       seg.ok = true;
       seg.legs.push_back(leg);
     } else {
@@ -989,8 +956,8 @@ int main(int argc, char ** argv)
         const std::vector<double> r = recovery_joints(name);
         Leg to_recovery, from_recovery = leg;
         to_recovery.label = "posa " + name;
-        if (plan_leg(ctx, joints_of(a), r, false, to_recovery) &&
-            plan_leg(ctx, r, joints_of(b), false, from_recovery)) {
+        if (plan_leg(ctx, joints_of(a), r, to_recovery) &&
+            plan_leg(ctx, r, joints_of(b), from_recovery)) {
           seg.ok = true;
           seg.legs = {to_recovery, from_recovery};
           break;

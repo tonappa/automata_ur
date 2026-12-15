@@ -43,39 +43,46 @@ robot:
   calibration_file: ""
 ```
 
+To send the events by hand on this PC, also set `broker.host: localhost` in
+`mqtt_bridge.yaml` (same folder, see [mqtt.md](mqtt.md#broker)).
+
 ```bash
 colcon build --packages-select ur_automata_bringup && source install/setup.bash
 ```
+
+In the commands below `use_domain_bridge:=false` keeps the simulated robot out
+of the ROS domain of the other robot of the cell
+([domain_bridge.md](domain_bridge.md)). It can be left out when that PC is not
+on the network.
 
 ## 4. Plan the scan for URSim (once)
 
 The real-robot plan does not fit URSim: the kinematics differ (nominal vs
 calibrated) and the execute mode would refuse it. Compute a plan for the
-simulator (6–7 minutes, nothing moves, Play not needed). The plan starts from
-the current pose, so first bring the arm to `home` (RViz → *Planning* → goal
-state `home` → *Plan & Execute*, with Play on):
+simulator (about 10 minutes with the 100 waypoints, nothing moves, Play not
+needed). The plan starts from the current pose, so first bring the arm to
+`home`: start the bring-up with `use_scan:=false use_hsi:=false`, press Play,
+then RViz → *Planning* → goal state `home` → *Plan & Execute*. Then:
 
 ```bash
-ros2 launch ur_automata_bringup ur_automata_bringup.launch.py mode:=plan plan_file:=/home/ros/ur/recordings/scan_tsp_ursim.yaml
+ros2 launch ur_automata_bringup ur_automata_bringup.launch.py use_domain_bridge:=false mode:=plan plan_file:=/home/ros/ur/recordings/scan_tsp_ursim.yaml
 ```
-
-(`recordings/scan_tsp.yaml` is an older URSim plan with a 0.30 m sphere: it no
-longer matches the config.)
 
 ## 5. Run
 
 ```bash
-ros2 launch ur_automata_bringup ur_automata_bringup.launch.py plan_file:=/home/ros/ur/recordings/scan_tsp_ursim.yaml
+ros2 launch ur_automata_bringup ur_automata_bringup.launch.py use_domain_bridge:=false plan_file:=/home/ros/ur/recordings/scan_tsp_ursim.yaml
 ```
 
 Press **Play** in PolyScope, wait for `Stato: ready`, then start a scan with
 the `scan_3d` event of the README.
 
 The HSI measurement works in URSim as well and needs no plan: when the robot
-is `ready` again send the `scan_hsi` event and answer by hand on `hsi/status`
-(see [mqtt.md](mqtt.md)).
+is `ready` again send the `scan_hsi` event and answer by hand on
+`automata/subsystem/imaging_hsi/status` (see [mqtt.md](mqtt.md#test-by-hand)).
 
 Quick check without scanning: `use_scan:=false`, then in RViz drag the
 interactive marker, *Plan*, *Execute*: the arm moves in PolyScope too.
 
-Back to the real robot: restore `robot.ip` and `robot.calibration_file`.
+Back to the real robot: restore `robot.ip`, `robot.calibration_file` and
+`broker.host`, then rebuild `ur_automata_bringup`.

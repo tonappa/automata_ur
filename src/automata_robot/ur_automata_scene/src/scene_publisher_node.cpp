@@ -22,12 +22,9 @@ public:
     std::vector<double> default_center = {0.0, 0.4, 0.5};
     declare_parameter<std::vector<double>>("scan_center", default_center);
 
-    declare_parameter<bool>("platform_sim", true);
     declare_parameter<std::string>("platform_mesh", "platform02.stl");
 
-    // Lengths in m, 0 = object off.
-    declare_parameter<double>("table_margin", 0.0);
-
+    // Lengths in m.
     declare_parameter<bool>("keepout_stem_base_enabled", false);
     declare_parameter<double>("keepout_stem_base_diameter", 0.14);
     declare_parameter<double>("keepout_stem_base_height", 0.10);
@@ -70,9 +67,7 @@ public:
 
     Eigen::Vector3d center(center_vec[0], center_vec[1], center_vec[2]);
     ur_automata_scene::SceneOptions opt;
-    opt.platform_sim    = get_parameter("platform_sim").as_bool();
     opt.platform_mesh   = get_parameter("platform_mesh").as_string();
-    opt.table_margin    = get_parameter("table_margin").as_double();
     opt.stem_base_enabled  = get_parameter("keepout_stem_base_enabled").as_bool();
     opt.stem_base_diameter = get_parameter("keepout_stem_base_diameter").as_double();
     opt.stem_base_height   = get_parameter("keepout_stem_base_height").as_double();
@@ -124,28 +119,26 @@ public:
     RCLCPP_INFO(
       get_logger(),
       "Applying scene: %zu objects in frame '%s', center [%.3f, %.3f, %.3f], "
-      "table margin %.3f m, walls back %.2f left %.2f right %.2f top %.2f, "
+      "walls back %.2f left %.2f right %.2f top %.2f, "
       "base [%.3f, %.3f, %.3f] rpy [%.3f, %.3f, %.3f]%s",
       scene.world.collision_objects.size(), global_frame.c_str(),
-      center.x(), center.y(), center.z(), opt.table_margin,
+      center.x(), center.y(), center.z(),
       opt.wall_back_y, opt.wall_left_x, opt.wall_right_x, opt.wall_top_z,
       opt.base_xyz.x(), opt.base_xyz.y(), opt.base_xyz.z(),
       opt.base_rpy.x(), opt.base_rpy.y(), opt.base_rpy.z(),
       (opt.base_xyz.isZero() && opt.base_rpy.isZero()) ? "" : " (parete di montaggio)");
 
-    if (!opt.platform_sim) {
-      RCLCPP_INFO(
-        get_logger(),
-        "Keep-out: stem_base %s (d %.3f h %.3f) | stem %s (d %.3f h %.3f) | disk %s (d %.3f h %.3f) | "
-        "riser %s (d %.3f h %.3f) | support %s (margin %.3f) | ring %s (d %.3f..%.3f h %.3f)",
-        opt.stem_base_enabled ? "ON" : "off", opt.stem_base_diameter, opt.stem_base_height,
-        opt.stem_enabled ? "ON" : "off", opt.stem_diameter, opt.stem_height,
-        opt.disk_enabled ? "ON" : "off", opt.disk_diameter, opt.disk_height,
-        opt.riser_enabled ? "ON" : "off", opt.riser_diameter, opt.riser_height,
-        opt.support_enabled ? "ON" : "off", opt.support_margin,
-        opt.ring_enabled ? "ON" : "off", opt.ring_inner_diameter, opt.ring_outer_diameter,
-        opt.ring_height);
-    }
+    RCLCPP_INFO(
+      get_logger(),
+      "Keep-out: stem_base %s (d %.3f h %.3f) | stem %s (d %.3f h %.3f) | disk %s (d %.3f h %.3f) | "
+      "riser %s (d %.3f h %.3f) | support %s (margin %.3f) | ring %s (d %.3f..%.3f h %.3f)",
+      opt.stem_base_enabled ? "ON" : "off", opt.stem_base_diameter, opt.stem_base_height,
+      opt.stem_enabled ? "ON" : "off", opt.stem_diameter, opt.stem_height,
+      opt.disk_enabled ? "ON" : "off", opt.disk_diameter, opt.disk_height,
+      opt.riser_enabled ? "ON" : "off", opt.riser_diameter, opt.riser_height,
+      opt.support_enabled ? "ON" : "off", opt.support_margin,
+      opt.ring_enabled ? "ON" : "off", opt.ring_inner_diameter, opt.ring_outer_diameter,
+      opt.ring_height);
 
     auto future = client_->async_send_request(request);
     rclcpp::FutureReturnCode wait_result =

@@ -12,76 +12,19 @@ response_adapters:
   - default_planning_response_adapters/ValidateSolution
   - default_planning_response_adapters/DisplayMotionPath
 
-# <algorithm>kConfigDefault names used by scan.ompl_algorithm: a name missing
-# here makes OMPL fall back to RRTConnect.
+# <algorithm>kConfigDefault names used by scan.ompl_algorithm and
+# scan.retry_ompl_algorithm: a name missing here makes OMPL fall back to RRTConnect.
 planner_configs:
   RRTConnectkConfigDefault:
     type: geometric::RRTConnect
-  RRTkConfigDefault:
-    type: geometric::RRT
   RRTstarkConfigDefault:
     type: geometric::RRTstar
-  TRRTkConfigDefault:
-    type: geometric::TRRT
-  BiTRRTkConfigDefault:
-    type: geometric::BiTRRT
-  LBTRRTkConfigDefault:
-    type: geometric::LBTRRT
-  PRMkConfigDefault:
-    type: geometric::PRM
-  PRMstarkConfigDefault:
-    type: geometric::PRMstar
-  LazyPRMkConfigDefault:
-    type: geometric::LazyPRM
-  LazyPRMstarkConfigDefault:
-    type: geometric::LazyPRMstar
-  KPIECEkConfigDefault:
-    type: geometric::KPIECE
-  BKPIECEkConfigDefault:
-    type: geometric::BKPIECE
-  LBKPIECEkConfigDefault:
-    type: geometric::LBKPIECE
-  ESTkConfigDefault:
-    type: geometric::EST
-  BiESTkConfigDefault:
-    type: geometric::BiEST
-  ProjESTkConfigDefault:
-    type: geometric::ProjEST
-  SBLkConfigDefault:
-    type: geometric::SBL
-  FMTkConfigDefault:
-    type: geometric::FMT
-  BFMTkConfigDefault:
-    type: geometric::BFMT
-  PDSTkConfigDefault:
-    type: geometric::PDST
-  STRIDEkConfigDefault:
-    type: geometric::STRIDE
 
 ur_manipulator:
   default_planner_config: RRTConnectkConfigDefault
   planner_configs:
     - RRTConnectkConfigDefault
-    - RRTkConfigDefault
     - RRTstarkConfigDefault
-    - TRRTkConfigDefault
-    - BiTRRTkConfigDefault
-    - LBTRRTkConfigDefault
-    - PRMkConfigDefault
-    - PRMstarkConfigDefault
-    - LazyPRMkConfigDefault
-    - LazyPRMstarkConfigDefault
-    - KPIECEkConfigDefault
-    - BKPIECEkConfigDefault
-    - LBKPIECEkConfigDefault
-    - ESTkConfigDefault
-    - BiESTkConfigDefault
-    - ProjESTkConfigDefault
-    - SBLkConfigDefault
-    - FMTkConfigDefault
-    - BFMTkConfigDefault
-    - PDSTkConfigDefault
-    - STRIDEkConfigDefault
   # Collision check step along a path (~1.5 deg). The default 0.01 (~15 deg)
   # misses the 4 mm platform disk.
   longest_valid_segment_fraction: 0.001

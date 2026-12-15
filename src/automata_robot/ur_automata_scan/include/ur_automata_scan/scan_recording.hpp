@@ -3,8 +3,8 @@
 #include <string>
 #include <vector>
 
-// A recorded scan: every executed motion with its timing. Written by
-// scan_sequence_node (record:=true), played back by scan_replay_node.
+// A recorded scan: every motion with its timing. It is the first part of
+// the plan file of scan_tsp_node (ur_automata_scan_tsp/plan_file.hpp).
 
 struct RecordedPoint {
   double time = 0.0;                   // time from the start of the motion (s)
@@ -18,14 +18,14 @@ struct RecordedSegment {
   int waypoint = -1;                   // waypoint reached at the end, -1 = not a waypoint
   std::vector<std::string> joint_names;
   // Camera pose at the end (x y z qx qy qz qw, planning frame), waypoints only:
-  // the replay checks the current robot model still puts the camera there.
+  // execute checks the current robot model still puts the camera there.
   std::vector<double> camera_pose;
   std::vector<double> optical_pose;    // x y z qx qy qz qw, planning frame
   std::vector<RecordedPoint> points;
 };
 
 struct ScanRecording {
-  std::string created;                 // date and time of the calibration run
+  std::string created;                 // date and time of the planning
   std::string planning_group;
   std::string end_effector_link;
   std::string global_frame;
@@ -33,7 +33,7 @@ struct ScanRecording {
   double radius = 0.0;                 // scan radius (m)
   int waypoints_total = 0;
   int waypoints_reached = 0;
-  int recoveries = 0;                  // recovery motions in the calibration run
+  int recoveries = 0;                  // segments planned through a recovery pose
   std::vector<RecordedSegment> segments;
 };
 

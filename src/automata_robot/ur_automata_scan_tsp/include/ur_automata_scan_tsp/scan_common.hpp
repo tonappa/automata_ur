@@ -1,7 +1,6 @@
 #pragma once
 
-// Copied from scan_sequence_node.cpp (static functions there, so they cannot
-// be linked). Keep in sync by hand if its candidate filters or planner chain change.
+// IK candidates of the waypoints and the planner chain of scan_tsp_node.
 
 #include <string>
 #include <vector>
@@ -13,7 +12,6 @@
 #include <moveit/planning_scene/planning_scene.h>
 #include <moveit/robot_model/joint_model_group.h>
 #include <moveit/robot_state/robot_state.h>
-#include <moveit_msgs/msg/constraints.hpp>
 #include <rclcpp/rclcpp.hpp>
 
 // A valid configuration that reaches a waypoint (or its fallback point).
@@ -71,25 +69,15 @@ bool segment_is_free(const planning_scene::PlanningScenePtr & scene,
 struct PlannerChoice {
   std::string pipeline;   // e.g. "pilz_industrial_motion_planner" or "ompl"
   std::string planner;    // e.g. "PTP" or "RRTConnectkConfigDefault"
-  bool is_circ = false;   // Pilz CIRC: needs the "center" constraint and a start on the sphere
   std::string label() const { return pipeline + "/" + planner; }
 };
 
-struct PlannerSetup {
-  std::vector<PlannerChoice> chain;           // tried in order, first success wins
-  moveit_msgs::msg::Constraints circ_center;  // path constraint required by CIRC
-};
-
-// Config name ("ompl", "pilz_ptp", "pilz_lin", "pilz_circ") -> planner.
+// Config name ("ompl", "pilz_ptp") -> planner.
 bool resolve_planner(const std::string & name, const std::string & ompl_algorithm, PlannerChoice & out);
 
-// Path constraint that Pilz CIRC reads as the arc center.
-moveit_msgs::msg::Constraints make_circ_center_constraint(
-  const std::string & frame, const std::string & link, const Eigen::Vector3d & center);
-
-// plan() along the chain; the caller sets target and start state.
-// allow_circ = false skips CIRC (start not on the scan sphere).
+// plan() with the planners in order, first success wins; the caller sets
+// target and start state.
 bool plan_with_fallback(moveit::planning_interface::MoveGroupInterface & move_group,
                         moveit::planning_interface::MoveGroupInterface::Plan & plan,
-                        const PlannerSetup & planners, bool allow_circ,
+                        const std::vector<PlannerChoice> & planners,
                         const rclcpp::Logger & logger, std::string * used_label = nullptr);

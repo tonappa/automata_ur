@@ -2,7 +2,7 @@
 
 [← back to the README](../README.md)
 
-The cell runs a **UR5 (CB3)** at `192.168.1.97`. Everything below also applies to
+The cell runs a **UR5 (CB3)** at `192.168.5.97`. Everything below also applies to
 another UR arm: change the values in `automata_config.yaml`.
 
 ## 1. Network
@@ -11,7 +11,7 @@ Connect the PC to the UR controller over Ethernet, on the same subnet. On the
 teach pendant: *Settings* → *System* → *Network*, static IP. From the host:
 
 ```bash
-ping 192.168.1.97
+ping 192.168.5.97
 ```
 
 ## 2. External Control program (once)
@@ -19,7 +19,7 @@ ping 192.168.1.97
 1. Install the [External Control URCap](https://github.com/UniversalRobots/Universal_Robots_ExternalControl_URCap)
    on the robot.
 2. *Installation* → *URCaps* → **External Control**: *Host IP* = IP of the PC
-   running ROS, *Custom port* = `50002`.
+   running ROS (`hostname -I` on the host), *Custom port* = `50002`.
 3. *Program* → add the **External Control** node, save the program
    (e.g. `externalcontrol.urp`).
 
@@ -32,7 +32,7 @@ move and External Control is not needed.
 
 ```bash
 ros2 launch ur_calibration calibration_correction.launch.py \
-  robot_ip:=192.168.1.97 \
+  robot_ip:=192.168.5.97 \
   target_filename:="/home/ros/ur/src/automata_robot/ur_automata_bringup/config/<robot>_calibration.yaml"
 ```
 
@@ -48,7 +48,7 @@ In [`automata_config.yaml`](../src/automata_robot/ur_automata_bringup/config/aut
 
 ```yaml
 robot:
-  ip: 192.168.1.97
+  ip: 192.168.5.97
   type: ur5                                # the actual model
   calibration_file: ur5_calibration.yaml   # in ur_automata_bringup/config; "" = nominal
 ```
@@ -103,10 +103,11 @@ ros2 service call /controller_manager/list_controllers controller_manager_msgs/s
 
 | | URSim | Real robot |
 |---|---|---|
-| `robot.ip` | `192.168.56.101` | controller IP (`192.168.1.97`) |
+| `robot.ip` | `192.168.56.101` | controller IP (`192.168.5.97`) |
 | `robot.type` | `ur5` | the real model (`ur5`, CB3) |
 | `robot.calibration_file` | `""` (nominal) | **required** (`ur5_calibration.yaml`) |
 | Play | in PolyScope (browser) | on the teach pendant, after every bring-up |
-| plan file | one planned in URSim (see [ursim.md](ursim.md)) | `recordings/scan_tsp_real.yaml` (launcher default) |
+| plan file | one planned in URSim (see [ursim.md](ursim.md)) | `recordings/scan_tsp_real_bn_261214.yaml` (launcher default) |
+| domain bridge | `use_domain_bridge:=false` | on (launcher default) |
 
 Controllers, MoveIt, scene and scan nodes are the same.

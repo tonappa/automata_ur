@@ -10,8 +10,9 @@ included by the one-command launcher.
 
 - **Orchestrator**: one event topic (it starts a task) and one status topic
   (what the robot is doing), both under `automata/subsystem/robot_second/`.
-- **Devices**: the robot talks directly to the camera and to the HSI app on
-  `<device>/commands` and `<device>/status`. The orchestrator does not see them.
+- **Devices**: the robot talks directly to the camera (`vimbax/commands`,
+  `vimbax/status`) and to the HSI subsystem (`hsi/commands`,
+  `automata/subsystem/imaging_hsi/status`).
 
 ```mermaid
 flowchart LR
@@ -21,9 +22,9 @@ flowchart LR
         HSI["hsi_node"]
     end
     BRIDGE["mqtt_client bridge"]
-    BRK(("Mosquitto<br/>localhost:1883"))
+    BRK(("MQTT broker"))
     CAM["Camera app"]
-    HSIAPP["HSI app"]
+    HSIAPP["HSI subsystem"]
     ORC["Orchestrator"]
 
     ORCI -- "/scan3d/start · done" --- SCAN
@@ -34,7 +35,7 @@ flowchart LR
     BRIDGE <--> BRK
     ORC <-- "automata/subsystem/robot_second/event · status" --> BRK
     BRK <-- "vimbax/commands · status" --> CAM
-    BRK <-- "hsi/commands · status" --> HSIAPP
+    BRK <-- "hsi/commands · automata/subsystem/imaging_hsi/status" --> HSIAPP
 ```
 
 ## Orchestrator: events and robot state
@@ -46,7 +47,7 @@ flowchart LR
 
 **Events.** `event` is `scan_3d` (3D scan) or `scan_hsi` (HSI measurement);
 `object_id` is the name of the object, used in the requests to the camera and
-to the HSI app and in the names of the photos. Only these two fields are read.
+to the HSI subsystem and in the names of the photos. Only these two fields are read.
 `object_id` may contain letters, digits, `_`, `.` and `-`, starting with a
 letter or a digit.
 
@@ -106,8 +107,8 @@ part of the two MQTT topic names in `mqtt_bridge.yaml`: change both together.
 - **Exposure**: not sent for now (`exposure_us` is commented out in
   `scan_tsp_node.cpp`): the camera app uses its own setting.
 - **Waypoint number**: 1 at the north pole … N at the south pole, from the top
-  down (ring by ring with the rings layout), counterclockwise from +X at the
-  same height, counting only the waypoints of the plan. The robot visits them in the planned order, so the numbers arrive out
+  down, counterclockwise from +X at the same height, counting only the
+  waypoints of the plan. The robot visits them in the planned order, so the numbers arrive out
   of order.
 - **start_process**: sent once, after the last photo and the return to `home`,
   right before the robot is `ready` again: the camera app processes the photos
@@ -117,23 +118,28 @@ part of the two MQTT topic names in `mqtt_bridge.yaml`: change both together.
   `error`. The robot moves on when it receives `measure_complete` with **its**
   object and waypoint; older messages are ignored.
 
-## HSI measurement: HSI app topics and messages
+## HSI measurement: topics and messages
 
 | MQTT topic | ROS topic | Direction | Message |
 |---|---|---|---|
-| `hsi/commands` | `/hsi/acquire` | robot → HSI app | `acquire: object_1; hsi pose: [x, y, z, qx, qy, qz, qw]` |
-| `hsi/status` | `/hsi/status` | HSI app → robot | JSON `{"state": "...", "object": "object_1", "timestamp": ...}` |
+| `hsi/commands` | `/hsi/acquire` | robot → HSI | `acquire: object_1; hsi pose: [x, y, z, qx, qy, qz, qw]` |
+| `automata/subsystem/imaging_hsi/status` | `/hsi/status` | HSI → robot | JSON with at least `"state"`, e.g. `{"state": "measure_complete", "object": "object_1"}` |
 
 - **HSI pose**: frame `ee_automata_hsi_optical` (`hsi.pose_link`) in `world`
   (m, quaternion x, y, z, w), viewing axis = Z. It is 30 cm above the plate center, looking down.
 - The measurement starts **only with the robot in `home`**: the robot is
   `ready` only there, and an event received elsewhere is ignored.
 
-**For the HSI app developers** — the same contract as the VimbaX camera app:
-subscribe to `hsi/commands`; on an `acquire` message move from `ready` to
-`measuring`, measure, publish `measure_complete` with the same `object` on
-`hsi/status`, then go back to `ready`. Commands received outside `ready` can be
-ignored. A JSON status with at least `state` and `object` is enough.
+- **End of the wait**: the robot goes back home at the first message with
+  `"state": "measure_complete"` received after its request. The `object` field
+  is not compared for now (the check is commented out in `hsi_node.cpp`);
+  messages received before the request do not count.
+- The run with the real HSI subsystem on this topic is still to be done.
+
+**For the HSI developers** — subscribe to `hsi/commands`; on an `acquire`
+message move from `ready` to `measuring`, measure, publish a JSON status with
+`"state": "measure_complete"` on `automata/subsystem/imaging_hsi/status`, then
+go back to `ready`. Commands received outside `ready` can be ignored.
 
 ## Rules for the orchestrator
 
@@ -146,18 +152,24 @@ ignored. A JSON status with at least `state` and `object` is enough.
 
 ## Broker
 
-[Eclipse Mosquitto](https://mosquitto.org/) on the host, installed as a
-service (listens on `localhost:1883`, no password):
+The broker address is `broker.host` in
+[`mqtt_bridge.yaml`](../src/automata_robot/ur_automata_bringup/config/mqtt_bridge.yaml)
+(port 1883, no password). After a change rebuild `ur_automata_bringup`.
+
+| `broker.host` | When |
+|---|---|
+| `192.168.5.21` (current value) | the broker of the cell, shared by the orchestrator, the camera, the HSI subsystem and the other robot |
+| `localhost` | tests on this PC alone, with [Eclipse Mosquitto](https://mosquitto.org/) as a service or the test broker of the [GUI](gui.md) |
+
+Mosquitto on this PC:
 
 ```bash
 sudo apt install mosquitto mosquitto-clients
 systemctl status mosquitto
 ```
 
-The broker address is `broker.host` in
-[`mqtt_bridge.yaml`](../src/automata_robot/ur_automata_bringup/config/mqtt_bridge.yaml).
-If the camera or the orchestrator run on another PC, add a network listener to
-Mosquitto (`/etc/mosquitto/conf.d/`) and point them to this PC.
+> On the broker of the cell do not publish test messages by hand: every
+> subsystem reads them.
 
 ## Camera app
 
@@ -166,14 +178,20 @@ The camera side is the VimbaX app of
 
 ```bash
 cd ~/mqtt_client_tutorial
-~/venvs/vimbax/bin/python applications/VimbaX/vimbax_mqtt_app.py --device sim --measure-duration 0.5   # simulated
-~/venvs/vimbax/bin/python applications/VimbaX/vimbax_mqtt_app.py --device real                        # Allied Vision camera
+~/venvs/vimbax/bin/python applications/VimbaX/vimbax_mqtt_app.py --device sim --measure-duration 0.5        # simulated, broker on this PC
+~/venvs/vimbax/bin/python applications/VimbaX/vimbax_mqtt_app.py --device real --broker 192.168.5.21        # Allied Vision camera, broker of the cell
 ```
+
+Without `--broker` the app connects to `localhost`: it must use the same broker
+as the bridge. Start it before the scan: a request sent while the app is off is
+lost and the robot stays on that waypoint.
 
 Photos are saved as `measures/<object>/<object>_wp_<n>.jpg` with a `.json` of
 metadata (camera pose, waypoint). A new scan of the same object overwrites them.
 
 ## Test by hand
+
+With the broker on this PC (`broker.host: localhost`):
 
 ```bash
 # watch everything
@@ -185,9 +203,9 @@ mosquitto_pub -t 'automata/subsystem/robot_second/event' -q 1 -m '{"event":"scan
 # answer as the camera (when the camera app is not running), waypoint 5
 mosquitto_pub -t 'vimbax/status' -m '{"state": "measure_complete", "object": "object_1", "waypoint": 5}'
 
-# HSI: start (robot ready), then answer as the HSI app when the robot is above the object
+# HSI: start (robot ready), then answer as the HSI subsystem when the robot is above the object
 mosquitto_pub -t 'automata/subsystem/robot_second/event' -q 1 -m '{"event":"scan_hsi","source":"orchestrator","object_id":"object_1"}'
-mosquitto_pub -t 'hsi/status' -m '{"state": "measure_complete", "object": "object_1"}'
+mosquitto_pub -t 'automata/subsystem/imaging_hsi/status' -m '{"state": "measure_complete", "object": "object_1"}'
 ```
 
 To run the HSI without any answer set `hsi.wait_for_hsi: false`: the robot

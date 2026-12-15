@@ -31,7 +31,6 @@ def generate_launch_description():
     if retry_times:
         retry_param["scan_retry_planning_times"] = retry_times
 
-    # Same scan settings as scan_sequence_node (automata_config.yaml).
     scan_node = Node(
         package="ur_automata_scan_tsp",
         executable="scan_tsp_node",
@@ -51,17 +50,8 @@ def generate_launch_description():
             "scan_center":                 s["center"],
             "scan_radius":                 s["radius"],
             "scan_hemisphere":             s["hemisphere"],
-            "scan_direction":              s["direction"],
             "scan_waypoints_file":         str(s.get("waypoints_file", "") or ""),
-            "scan_num_rings":              s["num_rings"],
-            "scan_points_per_ring":        s["points_per_ring"],
-            "scan_num_arc":                s["num_arc"],
-            "scan_points_per_arc":         s["points_per_arc"],
-            "scan_equator_exclusion_upper_deg": s["equator_exclusion_upper_deg"],
-            "scan_equator_exclusion_lower_deg": s["equator_exclusion_lower_deg"],
             "scan_lock_pitch":             s["lock_pitch"],
-            "scan_stagger_rings":          s["stagger_rings"],
-            "scan_adaptive_rings":         s["adaptive_rings"],
             "scan_occlusion_check":        s["occlusion_check"],
             "scan_occlusion_disk_radius":  float(s.get("occlusion_disk_radius", 0.15)),
             "scan_occlusion_margin":       float(s.get("occlusion_margin", 0.01)),
@@ -105,7 +95,8 @@ def generate_launch_description():
         DeclareLaunchArgument("mode", default_value="plan"),
         # alternate | tsp | gtsp | sectors (see docs/scan.md)
         DeclareLaunchArgument("order", default_value="alternate"),
-        DeclareLaunchArgument("plan_file", default_value="/home/ros/ur/recordings/scan_tsp.yaml"),
+        # Required: read in execute mode, written in plan mode.
+        DeclareLaunchArgument("plan_file", default_value=""),
         DeclareLaunchArgument("tsp_time_limit", default_value="10.0"),
         DeclareLaunchArgument("refine_iterations", default_value="3"),
         DeclareLaunchArgument("blocked_penalty_s", default_value="10.0"),

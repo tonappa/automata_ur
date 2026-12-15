@@ -17,6 +17,15 @@ bring-up started by hand in a terminal is not touched.
 Host requirements: `python3-yaml`, `mosquitto-clients`, the container
 `ur_container` running, internet for the 3D view (three.js from a CDN).
 
+> **Broker.** The orchestrator part of the page (events, robot state) talks to
+> a broker on this PC (`localhost:1883`). It works when `broker.host` in
+> `mqtt_bridge.yaml` is `localhost` ([mqtt.md](mqtt.md#broker)). With the
+> broker of the cell (`192.168.5.21`, the current value) leave **Simulated
+> orchestrator** off: the real orchestrator starts the tasks, and the page
+> shows `nessun messaggio (non pronto)` even when the robot is ready. The
+> bring-up, Play popup, pause, Home, Reset, progress and 3D view do not use
+> MQTT and work in both cases.
+
 ## Layout
 
 | Column | Contents |
@@ -37,11 +46,14 @@ everything is in one column.
 3. When the popup **Premi Play sul teach pendant** appears, press Play on the
    External Control program; the popup closes by itself.
 4. Wait for `In attesa dell'oggetto` in the log.
-5. Switch the **Simulated orchestrator** on (it starts the test broker), start
-   the camera app in a terminal (see [mqtt.md](mqtt.md#camera-app)), wait for
+5. With the real orchestrator: start the camera app in a terminal (see
+   [mqtt.md](mqtt.md#camera-app)); the orchestrator sends the events.
+6. With the broker on this PC: switch the **Simulated orchestrator** on (it
+   starts the test broker), start the camera app, wait for
    `Stato robot: ready`, write the artifact name, press **Start scan**.
-6. When the state is `ready` again: **Start HSI**, then **HSI measure_complete** when the
-   robot is above the object.
+7. When the state is `ready` again: **Start HSI**, then answer for the HSI
+   subsystem when the robot is above the object (see **HSI measure_complete**
+   below).
 
 ## Controls
 
@@ -58,7 +70,7 @@ everything is in one column.
 | Scan light | `ros2 topic pub --once /scan3d/light std_msgs/msg/Bool` |
 | Simulated orchestrator | starts `~/venvs/vimbax/bin/python mqtt_client.py --test-with-broker` in `~/mqtt_client_tutorial`: a test broker on port 1883 and a generic client. It does **not** answer the photo requests: the camera app (`vimbax_mqtt_app.py`) is started by hand |
 | Start scan / Start HSI | `mosquitto_pub -q 1` on `automata/subsystem/robot_second/event`: `{"event":"scan_3d"}` / `{"event":"scan_hsi"}` with `source`, `timestamp` (UTC) and the artifact name as `object_id` |
-| HSI measure_complete | `hsi/status` with `{"state": "measure_complete", "object": "<name>"}` |
+| HSI measure_complete | publishes `{"state": "measure_complete", "object": "<name>"}` on `hsi/status`. **The bridge now reads `automata/subsystem/imaging_hsi/status`, so this button does not reach the robot**: until the GUI is updated, answer with the `mosquitto_pub` command of [mqtt.md](mqtt.md#test-by-hand) |
 
 Under the orchestrator buttons the page shows the last state received on
 `automata/subsystem/robot_second/status` (`ready`, `scanning_3d`,

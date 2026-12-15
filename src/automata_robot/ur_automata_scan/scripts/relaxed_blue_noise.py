@@ -5,10 +5,9 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import yaml
 
-CONFIG_PATH = Path(
-    "/home/tonappa/ur/src/automata_robot/"
-    "ur_automata_bringup/config/automata_config.yaml"
-)
+# src/automata_robot/ur_automata_bringup/config/automata_config.yaml, from this file
+CONFIG_PATH = (Path(__file__).resolve().parents[2]
+               / "ur_automata_bringup" / "config" / "automata_config.yaml")
 
 TOTAL_POINTS = 100
 EQUATOR_POINTS = 18

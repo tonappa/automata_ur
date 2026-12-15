@@ -11,7 +11,7 @@ from launch.conditions import IfCondition
 from launch.substitutions import LaunchConfiguration
 
 # Plan executed when plan_file is not given (mode:=execute only).
-DEFAULT_PLAN_FILE = "/home/ros/ur/recordings/scan_tsp_real.yaml"
+DEFAULT_PLAN_FILE = "/home/ros/ur/recordings/scan_tsp_real_bn_r20_v2.yaml"
 
 
 def _load_config():

@@ -11,12 +11,9 @@ namespace ur_automata_scene {
 
 // Scene options, from the `scan` section of automata_config.yaml. Lengths in m.
 struct SceneOptions {
-  bool platform_sim = true;               // true: disk + 3 legs, false: STL platform_mesh
   std::string platform_mesh = "platform02.stl"; // in meshes/, in mm
 
-  double table_margin = 0.0;              // keep-out slab on the table, 0 = none
-
-  // Keep-outs around the real platform (platform_sim false only).
+  // Keep-outs around the platform.
   bool   stem_base_enabled = false;
   double stem_base_diameter = 0.14;
   double stem_base_height = 0.10;

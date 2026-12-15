@@ -51,59 +51,16 @@ target_include_directories(scan_recording PUBLIC
 )
 target_link_libraries(scan_recording yaml-cpp::yaml-cpp)
 
-# Scan node
-add_executable(scan_sequence_node
-  src/scan_sequence_node.cpp
-)
-target_link_libraries(scan_sequence_node
-  sphere_waypoint_generator
-  scan_sequence_planner
-  scan_recording
-)
-ament_target_dependencies(scan_sequence_node
-  rclcpp
-  geometry_msgs
-  visualization_msgs
-  moveit_ros_planning_interface
-  moveit_ros_planning
-  moveit_msgs
-  Eigen3
-  std_srvs
-  geometric_shapes
-)
-
-# Replay node
-add_executable(scan_replay_node
-  src/scan_replay_node.cpp
-)
-target_link_libraries(scan_replay_node
-  scan_recording
-)
-ament_target_dependencies(scan_replay_node
-  rclcpp
-  visualization_msgs
-  moveit_ros_planning_interface
-  moveit_ros_planning
-  moveit_msgs
-  Eigen3
-  std_srvs
-)
-
 install(
   DIRECTORY include/
   DESTINATION include
 )
 install(
   TARGETS sphere_waypoint_generator scan_sequence_planner scan_recording
-          scan_sequence_node scan_replay_node
   EXPORT export_${PROJECT_NAME}
   ARCHIVE DESTINATION lib
   LIBRARY DESTINATION lib
   RUNTIME DESTINATION lib/${PROJECT_NAME}
-)
-install(
-  DIRECTORY launch/
-  DESTINATION share/${PROJECT_NAME}/launch
 )
 
 if(BUILD_TESTING)
