@@ -32,7 +32,7 @@ def generate_launch_description():
         retry_param["scan_retry_planning_times"] = retry_times
 
     scan_node = Node(
-        package="ur_automata_scan_tsp",
+        package="ur_automata_scan",
         executable="scan_tsp_node",
         output="screen",
         emulate_tty=True,

@@ -1,4 +1,4 @@
-#include "ur_automata_scan_tsp/scan_common.hpp"
+#include "ur_automata_scan/scan_common.hpp"
 
 #include <algorithm>
 #include <chrono>

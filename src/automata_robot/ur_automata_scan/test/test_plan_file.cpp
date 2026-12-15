@@ -2,7 +2,7 @@
 
 #include <cstdio>
 
-#include "ur_automata_scan_tsp/plan_file.hpp"
+#include "ur_automata_scan/plan_file.hpp"
 
 static ScanPlan sample_plan()
 {

@@ -1,4 +1,4 @@
-#include "ur_automata_scan_tsp/tsp_planning.hpp"
+#include "ur_automata_scan/tsp_planning.hpp"
 
 #include <algorithm>
 #include <cmath>

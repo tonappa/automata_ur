@@ -6,7 +6,7 @@
 
 #include "ur_automata_scan/scan_recording.hpp"
 
-// Saved plan of scan_tsp_node: a scan recording of ur_automata_scan plus a
+// Saved plan of scan_tsp_node: a scan recording (scan_recording.hpp) plus a
 // `plan:` section (waypoints, robot setup, scene) used to check it still fits.
 
 // Bounding box of one scene object (world frame).

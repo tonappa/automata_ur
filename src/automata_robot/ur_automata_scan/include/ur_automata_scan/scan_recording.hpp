@@ -4,7 +4,7 @@
 #include <vector>
 
 // A recorded scan: every motion with its timing. It is the first part of
-// the plan file of scan_tsp_node (ur_automata_scan_tsp/plan_file.hpp).
+// the plan file of scan_tsp_node (plan_file.hpp).
 
 struct RecordedPoint {
   double time = 0.0;                   // time from the start of the motion (s)

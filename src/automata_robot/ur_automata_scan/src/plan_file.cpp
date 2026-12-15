@@ -1,4 +1,4 @@
-#include "ur_automata_scan_tsp/plan_file.hpp"
+#include "ur_automata_scan/plan_file.hpp"
 
 #include <fstream>
 
@@ -14,7 +14,7 @@ static void emit_numbers(YAML::Emitter & out, const std::vector<double> & values
 
 bool save_plan(const std::string & path, const ScanPlan & plan, std::string & error)
 {
-  // Recording written by ur_automata_scan, then the `plan:` key appended.
+  // Recording first, then the `plan:` key appended.
   if (!save_recording(path, plan.recording, error)) return false;
 
   const PlanData & d = plan.data;

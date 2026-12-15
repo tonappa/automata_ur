@@ -3,8 +3,8 @@
 #include <cmath>
 #include <set>
 
-#include "ur_automata_scan_tsp/route_solver.hpp"
-#include "ur_automata_scan_tsp/tsp_planning.hpp"
+#include "ur_automata_scan/route_solver.hpp"
+#include "ur_automata_scan/tsp_planning.hpp"
 
 // Trapezoid: 2 rad at v 1, a 1 -> 1 s up, 1 s cruise (1 rad), 1 s down = 3 s.
 // Triangle: 0.25 rad at a 1 never reaches v 1 -> 2 * sqrt(0.25) = 1 s.

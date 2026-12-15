@@ -89,7 +89,7 @@ def launch_setup(context):
             plan_file = DEFAULT_PLAN_FILE
         after_scene.append(IncludeLaunchDescription(
             PythonLaunchDescriptionSource(
-                os.path.join(get_package_share_directory('ur_automata_scan_tsp'),
+                os.path.join(get_package_share_directory('ur_automata_scan'),
                              'launch', 'scan_tsp.launch.py')
             ),
             launch_arguments={
