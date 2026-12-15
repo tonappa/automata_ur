@@ -2,10 +2,26 @@ moveit_controller_manager: moveit_simple_controller_manager/MoveItSimpleControll
 
 moveit_simple_controller_manager:
   controller_names:
-    - scaled_joint_trajectory_controller
+    # - scaled_joint_trajectory_controller
+    - passthrough_trajectory_controller
     - ur_manipulator_controller
 
-  scaled_joint_trajectory_controller:
+  # Trajectory interpolated on the PC and streamed to the robot. To go back: swap the
+  # comments here and in ur_automata_control.launch.py (initial_joint_controller).
+  # scaled_joint_trajectory_controller:
+  #   type: FollowJointTrajectory
+  #   action_ns: follow_joint_trajectory
+  #   default: true
+  #   joints:
+  #     - shoulder_pan_joint
+  #     - shoulder_lift_joint
+  #     - elbow_joint
+  #     - wrist_1_joint
+  #     - wrist_2_joint
+  #     - wrist_3_joint
+
+  # Whole segment forwarded to the robot, which interpolates it.
+  passthrough_trajectory_controller:
     type: FollowJointTrajectory
     action_ns: follow_joint_trajectory
     default: true

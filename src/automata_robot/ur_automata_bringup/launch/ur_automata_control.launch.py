@@ -79,8 +79,9 @@ def generate_launch_description():
 
         DeclareLaunchArgument(
             "initial_joint_controller",
-            default_value="scaled_joint_trajectory_controller",
-            description="Controller activated at startup; MoveIt expects scaled_joint_trajectory_controller.",
+            # default_value="scaled_joint_trajectory_controller",
+            default_value="passthrough_trajectory_controller",
+            description="Controller activated at startup; the one enabled in moveit_controllers.yaml.",
         ),
     ]
 

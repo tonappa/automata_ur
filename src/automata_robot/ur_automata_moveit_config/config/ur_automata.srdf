@@ -45,6 +45,16 @@
         <joint name="wrist_2_joint" value="-0.43295"/>
         <joint name="wrist_3_joint" value="-0.01656"/>
     </group_state>
+    <!-- Hyperspectral lens (ee_automata_hsi) hsi.distance (0.30 m) above scan.center, looking down, with the
+         rotation about the vertical closest to home. Update it when scan.center or hsi.distance change. -->
+    <group_state name="north_hsi" group="ur_manipulator">
+        <joint name="elbow_joint" value="-1.20384"/>
+        <joint name="shoulder_lift_joint" value="-1.30612"/>
+        <joint name="shoulder_pan_joint" value="-1.59515"/>
+        <joint name="wrist_1_joint" value="-0.63206"/>
+        <joint name="wrist_2_joint" value="1.49669"/>
+        <joint name="wrist_3_joint" value="0.00484"/>
+    </group_state>
     <!-- Home of the wall-mounted robot (base roll -90 deg): only with that base pose. -->
     <group_state name="home_wall" group="ur_manipulator">
         <joint name="elbow_joint" value="-1.2217"/>
