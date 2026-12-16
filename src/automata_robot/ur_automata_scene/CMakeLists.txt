@@ -13,6 +13,9 @@ find_package(moveit_msgs REQUIRED)
 find_package(ament_index_cpp REQUIRED)
 find_package(geometric_shapes REQUIRED)
 find_package(Eigen3 REQUIRED)
+find_package(std_msgs REQUIRED)
+find_package(tf2_ros REQUIRED)
+find_package(urdf REQUIRED)
 
 # Library that builds the planning scene.
 add_library(scan_scene_builder src/scan_scene_builder.cpp)
@@ -38,6 +41,17 @@ ament_target_dependencies(scene_publisher_node
   moveit_msgs
 )
 
+# Node that keeps robot1 (the other robot of the cell) in the MoveIt scene.
+add_executable(robot1_scene_node src/robot1_scene_node.cpp)
+target_link_libraries(robot1_scene_node scan_scene_builder)
+ament_target_dependencies(robot1_scene_node
+  rclcpp
+  moveit_msgs
+  std_msgs
+  tf2_ros
+  urdf
+)
+
 install(TARGETS scan_scene_builder
   EXPORT export_${PROJECT_NAME}
   ARCHIVE DESTINATION lib
@@ -45,7 +59,7 @@ install(TARGETS scan_scene_builder
   RUNTIME DESTINATION bin
 )
 
-install(TARGETS scene_publisher_node
+install(TARGETS scene_publisher_node robot1_scene_node
   RUNTIME DESTINATION lib/${PROJECT_NAME}
 )
 

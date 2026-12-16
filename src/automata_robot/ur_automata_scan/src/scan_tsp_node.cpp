@@ -169,6 +169,8 @@ int ScanTsp::run()
   node->declare_parameter<bool>       ("wait_for_next",        true);
   // execute: std_msgs/Bool of the scan lights (digital output), "" = none
   node->declare_parameter<std::string>("light_topic",          "/scan3d/light");
+  // execute: m, a motion waits while robot1 is closer than this to it, 0 = robot1 ignored
+  node->declare_parameter<double>     ("robot1_min_distance",  0.0);
 
   global_frame = node->get_parameter("global_frame").as_string();
   planning_group = node->get_parameter("planning_group").as_string();
@@ -202,6 +204,7 @@ int ScanTsp::run()
   done_topic = node->get_parameter("done_topic").as_string();
   wait_for_next = node->get_parameter("wait_for_next").as_bool();
   light_topic = node->get_parameter("light_topic").as_string();
+  robot1_min_distance = node->get_parameter("robot1_min_distance").as_double();
 
   auto fail = [&](const std::string & message) {
     std::fprintf(stderr, "%s\n", message.c_str());

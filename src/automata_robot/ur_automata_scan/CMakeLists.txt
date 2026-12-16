@@ -17,6 +17,8 @@ find_package(Eigen3 REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(std_srvs REQUIRED)
 find_package(geometric_shapes REQUIRED)
+find_package(tf2_eigen REQUIRED)
+find_package(tf2_ros REQUIRED)
 find_package(yaml-cpp REQUIRED)
 find_package(nlohmann_json REQUIRED)
 
@@ -74,6 +76,8 @@ ament_target_dependencies(scan_tsp_node
   std_msgs
   std_srvs
   geometric_shapes
+  tf2_eigen
+  tf2_ros
 )
 # Keep /opt/ortools/lib in the rpath of the installed binary.
 set_target_properties(scan_tsp_node PROPERTIES INSTALL_RPATH_USE_LINK_PATH TRUE)

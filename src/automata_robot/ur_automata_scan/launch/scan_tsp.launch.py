@@ -84,6 +84,7 @@ def generate_launch_description():
             "done_topic":     h["done_topic"],
             "wait_for_next":  h["wait_for_next"],
             "light_topic":    h["light_topic"],
+            "robot1_min_distance": float(cfg["robot1"]["min_distance"]),
             },
         ],
     )

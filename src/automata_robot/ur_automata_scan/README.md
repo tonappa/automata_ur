@@ -18,6 +18,7 @@ filters and the planner chain are in `src/scan_common.cpp`.
 | `src/tsp_planning.cpp` | PTP time estimate, costs, lazy DP |
 | `src/route_solver.cpp` | TSP and generalized TSP with OR-Tools |
 | `src/plan_file.cpp` | the `plan:` section of the plan file |
+| `include/ur_automata_scan/robot1_watch.hpp` | is robot1 in the way of a motion? (execute) |
 
 ## Method
 

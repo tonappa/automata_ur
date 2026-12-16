@@ -51,20 +51,6 @@ make_obj(const std::string &id, const shape_msgs::msg::SolidPrimitive &shape,
   return obj;
 }
 
-static shape_msgs::msg::Mesh load_mesh_msg(const std::string &file_path,
-                                           double scale = 1.0) {
-  Eigen::Vector3d scale_vec(scale, scale, scale);
-  shapes::Mesh *m = shapes::createMeshFromResource(file_path, scale_vec);
-  shape_msgs::msg::Mesh mesh_msg;
-  shapes::ShapeMsg shape_msg;
-  if (m) {
-    shapes::constructMsgFromShape(m, shape_msg);
-    mesh_msg = boost::get<shape_msgs::msg::Mesh>(shape_msg);
-    delete m;
-  }
-  return mesh_msg;
-}
-
 static moveit_msgs::msg::ObjectColor
 make_color(const std::string &id, float r, float g, float b, float a = 1.0f) {
   moveit_msgs::msg::ObjectColor oc;
@@ -77,6 +63,19 @@ make_color(const std::string &id, float r, float g, float b, float a = 1.0f) {
 }
 
 } // namespace
+
+shape_msgs::msg::Mesh load_mesh_msg(const std::string &file_path,
+                                    const Eigen::Vector3d &scale) {
+  shapes::Mesh *m = shapes::createMeshFromResource(file_path, scale);
+  shape_msgs::msg::Mesh mesh_msg;
+  shapes::ShapeMsg shape_msg;
+  if (m) {
+    shapes::constructMsgFromShape(m, shape_msg);
+    mesh_msg = boost::get<shape_msgs::msg::Mesh>(shape_msg);
+    delete m;
+  }
+  return mesh_msg;
+}
 
 moveit_msgs::msg::PlanningScene
 build_scan_scene(const std::string &global_frame, const Eigen::Vector3d &center,
@@ -175,7 +174,7 @@ build_scan_scene(const std::string &global_frame, const Eigen::Vector3d &center,
 
   // STL in mm
   shape_msgs::msg::Mesh platform_mesh =
-      load_mesh_msg(platform_mesh_path, 0.001);
+      load_mesh_msg(platform_mesh_path, Eigen::Vector3d::Constant(0.001));
   platform.meshes.push_back(platform_mesh);
 
   // Pose such that the top face of the disk is at `center` (measures of
@@ -203,7 +202,7 @@ build_scan_scene(const std::string &global_frame, const Eigen::Vector3d &center,
   artefact.id = "artefact";
   artefact.operation = moveit_msgs::msg::CollisionObject::ADD;
 
-  shape_msgs::msg::Mesh mesh_msg = load_mesh_msg(mesh_path);
+  shape_msgs::msg::Mesh mesh_msg = load_mesh_msg(mesh_path, Eigen::Vector3d::Ones());
   artefact.meshes.push_back(mesh_msg);
 
   geometry_msgs::msg::Pose mesh_pose;

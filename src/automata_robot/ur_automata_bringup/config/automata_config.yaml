@@ -76,6 +76,10 @@ scan:
   sectors: 4                # azimuth slices per hemisphere, 0 = order of the waypoints file
   sector_offset_deg: 45.0
 
+# The other robot of the cell as an obstacle, mode:=execute only (docs/domain_bridge.md).
+robot1:
+  min_distance: 0.06   # m: a scan motion waits while robot1 is closer than this to its path; 0 = robot1 ignored
+
 # Orchestrator interface (orchestrator_interface, std_msgs/String with JSON). The MQTT
 # names in mqtt_bridge.yaml contain `name`: change both together. Messages in docs/mqtt.md.
 orchestrator:

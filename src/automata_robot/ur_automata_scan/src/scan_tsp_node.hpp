@@ -68,6 +68,7 @@ struct ScanTsp {
   std::string done_topic;
   bool wait_for_next = true;
   std::string light_topic;
+  double robot1_min_distance = 0.0;
 
   ScanConfig cfg;
   // Saved with the plan and compared before executing it.

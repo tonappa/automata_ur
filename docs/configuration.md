@@ -32,6 +32,9 @@ scan:                                    # sphere, waypoints, IK, planners, scen
   waypoints_file: /home/ros/ur/src/automata_robot/ur_automata_bringup/config/scan_waypoints_blue_noise.yaml   # required
   ...
 
+robot1:                                  # the other robot of the cell: see domain_bridge.md
+  min_distance: 0.06                     # m, a scan motion waits if robot1 is closer; 0 = ignored
+
 orchestrator:                            # events in, robot state out: see mqtt.md
   name: robot_second                     # "name" of the status messages, also in the MQTT topic names
   status_period_s: 2.0
@@ -157,7 +160,8 @@ colcon test --packages-select ur_automata_scan ur_automata_scan_tsp && colcon te
 | `ur_automata_scan_tsp scan_tsp.launch.py` | scan node, when the rest already runs |
 | `ur_automata_hsi hsi.launch.py` | HSI node, when the rest already runs |
 | `ur_automata_bringup mqtt_bridge.launch.py` | the ROS ↔ MQTT bridge and `orchestrator_interface` (included by the one-command launcher; by hand when the nodes above run on their own, with `use_scan:=false` or `use_hsi:=false` if one of them is not running) |
-| `ur_automata_bringup domain_bridge.launch.py` | TF of this robot (frames `robot2/...`) to the ROS domain of the other robot: [domain_bridge.md](domain_bridge.md) |
+| `ur_automata_bringup domain_bridge.launch.py` | TF of this robot (frames `robot2/...`) to the ROS domain of the other robot, and robot1 drawn in our RViz: [domain_bridge.md](domain_bridge.md) |
+| `ur_automata_scene robot1_scene_node` | robot1 in the MoveIt scene, started by the launcher with `mode:=execute`: [domain_bridge.md](domain_bridge.md#robot1-as-an-obstacle) |
 | `ur_automata_moveit_config setup_assistant.launch.py` | MoveIt Setup Assistant, to edit the MoveIt configuration |
 
 ### `ur_automata_bringup.launch.py`
@@ -170,7 +174,7 @@ colcon test --packages-select ur_automata_scan ur_automata_scan_tsp && colcon te
 | `plan_file` | `/home/ros/ur/recordings/scan_tsp_real_bn_261214.yaml` | plan to execute, as a full path in the container; **required** with `mode:=plan` (so an existing plan is never overwritten). The default is `DEFAULT_PLAN_FILE` in the launch file |
 | `order` | `alternate` | `plan` only: `alternate`, `tsp`, `gtsp`, `sectors` |
 | `speed` | `0.4` | scan (`execute`) and HSI: fraction of the planned speed (max 1.0); velocities × speed, accelerations × speed² |
-| `use_domain_bridge` | `true` | send the TF of this robot to the other ROS domain ([domain_bridge.md](domain_bridge.md)); `false` when testing in URSim next to the real cell |
+| `use_domain_bridge` | `true` | send the TF of this robot to the other ROS domain, draw robot1 in RViz and wait for it during the scan ([domain_bridge.md](domain_bridge.md)); `false` when testing in URSim next to the real cell |
 | `use_moveit`, `use_rviz`, `use_scene` | from the config | scan and HSI need MoveIt and the scene |
 
 The scan and HSI nodes start only when the scene node has finished loading the

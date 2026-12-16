@@ -1,0 +1,57 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="cr5_robot">
+    <xacro:arg name="initial_positions_file" default="initial_positions.yaml" />
+
+    <!-- Import cr5_robot urdf file -->
+    <xacro:include filename="$(find cr5_automata_moveit_config)/urdf/cr5_robot.urdf" />
+
+    <!-- Import control_xacro -->
+    <xacro:include filename="cr5_robot.ros2_control.xacro" />
+
+    <joint name="automata_ee_fixed_joint" type="fixed">
+        <origin xyz="0 0 0" rpy="0 0 -1.57"/>
+        <parent link="Link6"/>
+        <child link="automata_ee_link"/>
+    </joint>
+    <link name="automata_ee_link">
+        <visual>
+            <origin xyz="0 0 0" rpy="0 0 0"/>
+            <geometry>
+                <mesh filename="package://cr5_automata_moveit_config/meshes/ee_automata_xrf_ram_110.stl" scale="0.001 -0.001 0.001"/>
+            </geometry>
+            <material name="aluminum">
+                <color rgba="0.78 0.78 0.80 1.0"/>
+            </material>
+        </visual>
+        <collision>
+            <origin xyz="0 0 0" rpy="0 0 0"/>
+            <geometry>
+                <mesh filename="package://cr5_automata_moveit_config/meshes/ee_automata_xrf_ram_110.stl" scale="0.001 -0.001 0.001"/>
+            </geometry>
+        </collision>
+    </link>
+
+    <joint name="gripper_ee_fixed_joint" type="fixed">
+        <origin xyz="-0.025 -0.25 0.04" rpy="1.57 2.35 0"/>
+        <parent link="automata_ee_link"/>
+        <child link="gripper_ee_link"/>
+    </joint>
+    <link name="gripper_ee_link"/>
+
+    <joint name="xrf_ee_fixed_joint" type="fixed">
+        <origin xyz="0.09 0.14 0.105" rpy="-1.57 0.78 0"/>
+        <parent link="automata_ee_link"/>
+        <child link="xrf_ee_link"/>
+    </joint>
+    <link name="xrf_ee_link"/>
+
+    <joint name="raman_ee_fixed_joint" type="fixed">
+        <origin xyz="-0.12 0 0.1" rpy="0 -1.57 0"/>
+        <parent link="automata_ee_link"/>
+        <child link="raman_ee_link"/>
+    </joint>
+    <link name="raman_ee_link"/>
+
+    <xacro:cr5_robot_ros2_control name="FakeSystem" initial_positions_file="$(arg initial_positions_file)"/>
+
+</robot>

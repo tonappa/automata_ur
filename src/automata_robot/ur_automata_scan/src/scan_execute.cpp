@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdio>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <set>
 #include <string>
@@ -21,6 +22,7 @@
 #include <std_msgs/msg/string.hpp>
 
 #include "ur_automata_scan/frustum_markers.hpp"
+#include "ur_automata_scan/robot1_watch.hpp"
 #include "scan_tsp_node.hpp"
 
 static std::atomic<bool> g_scan_running{false};    // a scan is being executed
@@ -259,6 +261,40 @@ int ScanTsp::run_execute()
               done_topic.c_str(), light_topic.empty() ? "(none)" : light_topic.c_str(),
               wait_for_next ? "true" : "false");
 
+  std::unique_ptr<Robot1Watch> robot1;
+  if (robot1_min_distance > 0.0) {
+    robot1 = std::make_unique<Robot1Watch>(node, model, planning_group, global_frame, robot1_min_distance);
+  }
+  // Waits until robot1 leaves the way of a motion. Returns the seconds waited.
+  bool robot1_old_pose = false;
+  auto wait_for_robot1 = [&](const std::vector<std::string> & names,
+                             const std::vector<std::vector<double>> & positions) {
+    if (!robot1) return 0.0;
+    if (robot1->visible()) {
+      const double age = robot1->pose_age();
+      if (age > 2.0 && !robot1_old_pose) {
+        std::printf("robot1 NON pubblica piu' la sua posizione (da %.0f s): uso l'ultima ricevuta.\n", age);
+      }
+      robot1_old_pose = age > 2.0;
+    }
+    const auto wait_t0 = std::chrono::steady_clock::now();
+    bool waiting = false;
+    std::string reason;
+    while (rclcpp::ok() && robot1->blocks(*current, names, positions, reason)) {
+      if (!waiting) {
+        std::printf("        robot1 sul prossimo movimento (%s): attendo che vada via...\n", reason.c_str());
+        std::fflush(stdout);
+        waiting = true;
+      }
+      std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    }
+    if (!waiting) return 0.0;
+    const double waited = seconds_since(wait_t0);
+    if (rclcpp::ok()) std::printf("        via libera (%.1f s)\n", waited);
+    std::fflush(stdout);
+    return waited;
+  };
+
   visualization_msgs::msg::MarkerArray markers = make_frustum_markers(rec, global_frame);
   publish_first_frustums(markers_pub, markers);
 
@@ -285,6 +321,11 @@ int ScanTsp::run_execute()
     markers = make_frustum_markers(rec, global_frame);
     markers_pub->publish(markers);
 
+    robot1_old_pose = false;
+    if (robot1 && !robot1->visible()) {
+      std::printf("robot1 NON visibile (non pubblica i suoi giunti): scansione senza controllo su robot1.\n");
+    }
+
     // Not in the start state of the plan: go there first (not counted in the time).
     bool move_to_start = false;
     moveit::core::RobotStatePtr now_ptr = move_group->getCurrentState(5.0);
@@ -301,6 +342,7 @@ int ScanTsp::run_execute()
     if (move_to_start) {
       std::printf("Vado nello stato iniziale del piano...\n");
       std::fflush(stdout);
+      wait_for_robot1(d.joint_names, {d.start_joints});
       move_group->setMaxVelocityScalingFactor(scaling * speed);
       move_group->setMaxAccelerationScalingFactor(scaling * speed);
       move_group->setStartStateToCurrentState();
@@ -313,6 +355,11 @@ int ScanTsp::run_execute()
         move_group->setPlanningPipelineId(pipeline[0]);
         move_group->setPlannerId(pipeline[1]);
         if (move_group->plan(start_plan) == moveit::core::MoveItErrorCode::SUCCESS) {
+          std::vector<std::vector<double>> positions;
+          for (const auto & point : start_plan.trajectory.joint_trajectory.points) {
+            positions.push_back(point.positions);
+          }
+          wait_for_robot1(start_plan.trajectory.joint_trajectory.joint_names, positions);
           start_ok = move_group->execute(start_plan) == moveit::core::MoveItErrorCode::SUCCESS;
           break;
         }
@@ -328,9 +375,16 @@ int ScanTsp::run_execute()
 
     const auto exec_t0 = std::chrono::steady_clock::now();
     double photo_wait_s = 0.0;
+    double robot1_wait_s = 0.0;
     int waypoints_done = 0;
     for (size_t k = 0; completed && k < rec.segments.size(); ++k) {
-      while (g_paused.load() && rclcpp::ok()) std::this_thread::sleep_for(std::chrono::milliseconds(100));
+      std::vector<std::vector<double>> positions;
+      for (const RecordedPoint & p : rec.segments[k].points) positions.push_back(p.positions);
+      // robot1 is checked again after a pause: always right before the motion.
+      do {
+        while (g_paused.load() && rclcpp::ok()) std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        robot1_wait_s += wait_for_robot1(rec.segments[k].joint_names, positions);
+      } while (g_paused.load() && rclcpp::ok());
       if (!rclcpp::ok()) {
         completed = false;
         break;
@@ -417,7 +471,8 @@ int ScanTsp::run_execute()
     std::printf("\nScansione di '%s' %s: %d/%zu foto in %.1f s (movimento %.1f s + attesa foto %.1f s) "
                 "-> %s\n",
                 object_name.c_str(), completed ? "completata" : "INTERROTTA", waypoints_done, visited.size(),
-                total_s, total_s - photo_wait_s, photo_wait_s, done_msg.data.c_str());
+                total_s, total_s - photo_wait_s - robot1_wait_s, photo_wait_s, done_msg.data.c_str());
+    if (robot1_wait_s > 0.0) std::printf("Attesa di robot1: %.1f s\n", robot1_wait_s);
     std::fflush(stdout);
     g_scan_running = false;
   }

@@ -403,7 +403,9 @@ Details of the code worth knowing before changing it.
   compares its estimate with the planned durations.
 - **`setWorkspace`** only bounds OMPL sampling, it is not a TCP limit.
 - **Collision checks of the execute mode** are done once, when the node
-  starts: an obstacle that appears later is not seen.
+  starts: an obstacle that appears later is not seen. Only robot1, the other
+  robot of the cell, is checked before every motion
+  ([domain_bridge.md](domain_bridge.md#robot1-as-an-obstacle)).
 - **GUI**: `gui/scan_gui.py` parses the Italian log lines of the node
   (`In attesa dell'oggetto`, `(foto k/M)`, `camera pose: [...]`): changing
   them breaks the page.

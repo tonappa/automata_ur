@@ -9,6 +9,7 @@ from launch.event_handlers import OnProcessExit
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.conditions import IfCondition
 from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
 
 # Plan executed when plan_file is not given (mode:=execute only).
 DEFAULT_PLAN_FILE = "/home/ros/ur/recordings/scan_tsp_real_bn_r20_v2.yaml"
@@ -51,6 +52,19 @@ def launch_setup(context):
         PythonLaunchDescriptionSource(os.path.join(pkg_share_dir, 'launch', 'domain_bridge.launch.py')),
         condition=IfCondition(LaunchConfiguration('use_domain_bridge'))
     ))
+
+    # robot1 as an obstacle of MoveIt: not in plan mode, the plan must not depend on where it is.
+    cfg = _load_config()
+    if (float(cfg['robot1']['min_distance']) > 0.0 and
+            LaunchConfiguration('mode').perform(context) == 'execute' and
+            LaunchConfiguration('use_moveit').perform(context) == 'true' and
+            LaunchConfiguration('use_domain_bridge').perform(context) == 'true'):
+        actions.append(Node(
+            package='ur_automata_scene',
+            executable='robot1_scene_node',
+            output='screen',
+            parameters=[{'global_frame': cfg['planning']['global_frame']}],
+        ))
 
     use_scan = LaunchConfiguration('use_scan').perform(context) == 'true'
     use_hsi = LaunchConfiguration('use_hsi').perform(context) == 'true'

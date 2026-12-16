@@ -1,5 +1,5 @@
 # TF of this robot for the ROS domain of the other robot of the cell (docs/domain_bridge.md).
-# One way only: nothing comes back from the other domain.
+# The only topic that comes back is the joint states of robot1, to draw it in RViz.
 # Frames and joint names already carry the `robot2/` prefix (domain_bridge.launch.py).
 name: robot2_domain_bridge
 from_domain: 44   # ROS_DOMAIN_ID of this PC (docker-compose.yaml)
@@ -15,3 +15,7 @@ topics:
     type: std_msgs/msg/String
   robot2/joint_states:
     type: sensor_msgs/msg/JointState
+  robot1/joint_states:
+    type: sensor_msgs/msg/JointState
+    from_domain: 22
+    to_domain: 44

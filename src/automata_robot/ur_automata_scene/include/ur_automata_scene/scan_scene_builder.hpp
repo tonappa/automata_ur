@@ -44,6 +44,9 @@ struct SceneOptions {
   Eigen::Vector3d base_rpy = Eigen::Vector3d::Zero();
 };
 
+// Mesh file (path, file:// or package://) as a message; no triangles if it is not found.
+shape_msgs::msg::Mesh load_mesh_msg(const std::string & file_path, const Eigen::Vector3d & scale);
+
 // Table, platform, object and the optional keep-outs and walls, in
 // `global_frame`. `center` = top face of the platform disk (m).
 moveit_msgs::msg::PlanningScene build_scan_scene(
