@@ -30,7 +30,7 @@ if EQUATOR_POINTS < 3 or TOTAL_POINTS < EQUATOR_POINTS + 2:
 rng = random.Random(42)
 
 
-# Funzione per creare un punto sulla sfera unitaria (raggio = 1, centro = 0,0,0)
+# Random point on the unit sphere (radius = 1, center = 0,0,0)
 def random_unit_point(z_min, z_max):
     z = rng.uniform(z_min, z_max)
     phi = rng.uniform(0.0, 2.0 * math.pi)
@@ -40,14 +40,14 @@ def random_unit_point(z_min, z_max):
     return [x, y, z]
 
 
-# 1. Creiamo i punti fissi: 2 poli e 15 punti sull'equatore
+# 1. Fixed points: the 2 poles and the points on the equator
 unit_points = []
 
-# Polo Nord e Polo Sud
+# North pole and south pole
 unit_points.append([0.0, 0.0, 1.0])
 unit_points.append([0.0, 0.0, -1.0])
 
-# 15 punti sull'equatore
+# Points on the equator
 elevation = math.radians(EQUATOR_ELEVATION_DEG)
 for i in range(EQUATOR_POINTS):
     angle = 2.0 * math.pi * i / EQUATOR_POINTS
@@ -55,32 +55,32 @@ for i in range(EQUATOR_POINTS):
                         math.cos(elevation) * math.sin(angle),
                         math.sin(elevation)])
 
-num_fixed = len(unit_points)  # Sono 17 punti fissi
+num_fixed = len(unit_points)  # poles + equator
 
-# 2. Aggiungiamo i restanti 73 punti a caso ( metà sopra e metà sotto )
+# 2. The other points are random (half above and half below)
 for i in range(TOTAL_POINTS - num_fixed):
     if i % 2 == 0:
-        # Punto nell'emisfero Nord (z positivo)
+        # Point in the north hemisphere (positive z)
         unit_points.append(random_unit_point(0.1, 0.9))
     else:
-        # Punto nell'emisfero Sud (z negativo)
+        # Point in the south hemisphere (negative z)
         unit_points.append(random_unit_point(-0.9, -0.1))
 
-# 3. Rilassamento (Relaxed Blue Noise): i punti liberi si spingono tra loro
+# 3. Relaxation (Relaxed Blue Noise): the free points push each other
 step_size = 0.05
 
 for step in range(ITERATIONS):
-    # Creiamo una copia della lista per salvare le nuove posizioni
+    # Copy of the list for the new positions
     new_points = list(unit_points)
 
-    # Muoviamo SOLO i punti liberi (dal 17 al 89), lasciando fermi poli ed equatore
+    # Move ONLY the free points: poles and equator stay where they are
     for i in range(num_fixed, TOTAL_POINTS):
         p1 = unit_points[i]
         push_x = 0.0
         push_y = 0.0
         push_z = 0.0
 
-        # Calcoliamo la spinta ricevuta da tutti gli altri punti
+        # Push received from all the other points
         for j in range(TOTAL_POINTS):
             if i == j:
                 continue
@@ -94,34 +94,34 @@ for step in range(ITERATIONS):
             if dist < 0.0001:
                 dist = 0.0001
 
-            # Più due punti sono vicini, più si respingono forte
+            # The closer two points are, the stronger they push each other
             force = 1.0 / (dist ** 3)
             push_x += dx * force
             push_y += dy * force
             push_z += dz * force
 
-        # Normalizziamo la spinta per fare un piccolo passo controllato
+        # Normalize the push to make a small controlled step
         push_length = math.sqrt(push_x**2 + push_y**2 + push_z**2)
         if push_length > 0:
             nx = p1[0] + (push_x / push_length) * step_size
             ny = p1[1] + (push_y / push_length) * step_size
             nz = p1[2] + (push_z / push_length) * step_size
 
-            # Evitiamo che i punti sopra passino sotto l'equatore (e viceversa)
+            # Points above do not cross the equator (and vice versa)
             if p1[2] > 0 and nz < 0.1:
                 nz = 0.1
             elif p1[2] < 0 and nz > -0.1:
                 nz = -0.1
 
-            # Rimettiamo il punto esattamente sulla superficie della sfera (raggio = 1)
+            # Put the point back on the surface of the sphere (radius = 1)
             length = math.sqrt(nx**2 + ny**2 + nz**2)
             new_points[i] = [nx / length, ny / length, nz / length]
 
     unit_points = new_points
-    # Riduciamo leggermente il passo a ogni giro per far stabilizzare i punti
+    # Slightly smaller step at every iteration, so the points settle
     step_size = step_size * 0.98
 
-# 4. Trasformiamo i punti nella sfera reale usando centro e raggio del file YAML
+# 4. Points on the real sphere, with the center and radius of the YAML file
 points = []
 for u in unit_points:
     real_x = center[0] + radius * u[0]
@@ -161,7 +161,7 @@ with OUTPUT_PATH.open("w") as file:
         file.write(f"  - [{u[0]:.9f}, {u[1]:.9f}, {u[2]:.9f}]\n")
 print(f"Written {OUTPUT_PATH}")
 
-# 5. Disegno 3D (identico al tuo script)
+# 5. 3D plot
 fig = plt.figure()
 ax = fig.add_subplot(111, projection="3d")
 

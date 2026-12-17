@@ -351,7 +351,7 @@ EnumResult enumerate_candidates(const EnumSettings & s,
   const std::vector<std::vector<double>> home_seeds = make_branch_seeds(start_joints, ur_idx);
   std::vector<std::vector<double>> prev_seeds;   // solutions of the previous waypoint
 
-  std::printf("Enumerazione candidati (%zu waypoint, %zu pitch x max 8 seed) ...\n",
+  std::printf("Enumerating candidates (%zu waypoints, %zu pitches x max 8 seeds) ...\n",
               waypoints.size(), s.pitch_offsets.size());
   for (size_t i = 0; i < waypoints.size(); ++i) {
     if (!rclcpp::ok()) break;
@@ -362,7 +362,7 @@ EnumResult enumerate_candidates(const EnumSettings & s,
       std::string hit_object;
       if (is_scene_occluding(*scene, wp_pos, s.center, hit_object)) {
         result.view_blocked_by[i] = hit_object;
-        std::printf("  wp %3zu: vista coperta da '%s'  <-- SCARTATO\n", i, hit_object.c_str());
+        std::printf("  wp %3zu: view blocked by '%s'  <-- DISCARDED\n", i, hit_object.c_str());
         continue;
       }
     }
@@ -407,7 +407,7 @@ EnumResult enumerate_candidates(const EnumSettings & s,
       for (size_t k = 0; k < layer.size() && k < 8; ++k) prev_seeds.push_back(layer[k].joints);
     }
     result.total_candidates += layer.size();
-    if (layer.empty()) std::printf("  wp %3zu: nessuna configurazione valida  <-- IRRAGGIUNGIBILE\n", i);
+    if (layer.empty()) std::printf("  wp %3zu: no valid configuration  <-- UNREACHABLE\n", i);
   }
   result.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
   std::fflush(stdout);
@@ -452,7 +452,7 @@ static std::string plan_error_name(int code)
 {
   using Codes = moveit_msgs::msg::MoveItErrorCodes;
   switch (code) {
-    case Codes::FAILURE:                              return "FAILURE (generico: vedi il terminale del bringup)";
+    case Codes::FAILURE:                              return "FAILURE (generic: see the terminal of the bring-up)";
     case Codes::PLANNING_FAILED:                      return "PLANNING_FAILED";
     case Codes::INVALID_MOTION_PLAN:                  return "INVALID_MOTION_PLAN";
     case Codes::TIMED_OUT:                            return "TIMED_OUT";
@@ -463,7 +463,7 @@ static std::string plan_error_name(int code)
     case Codes::GOAL_CONSTRAINTS_VIOLATED:            return "GOAL_CONSTRAINTS_VIOLATED";
     case Codes::INVALID_GOAL_CONSTRAINTS:             return "INVALID_GOAL_CONSTRAINTS";
     case Codes::INVALID_ROBOT_STATE:                  return "INVALID_ROBOT_STATE";
-    default:                                          return "codice " + std::to_string(code);
+    default:                                          return "code " + std::to_string(code);
   }
 }
 
@@ -478,7 +478,7 @@ bool plan_with_fallback(moveit::planning_interface::MoveGroupInterface & move_gr
 
     moveit::core::MoveItErrorCode code = move_group.plan(plan);
     if (code != moveit::core::MoveItErrorCode::SUCCESS) {
-      RCLCPP_WARN(logger, "plan con %s fallito: %s",
+      RCLCPP_WARN(logger, "plan with %s failed: %s",
                   choice.label().c_str(), plan_error_name(code.val).c_str());
       continue;
     }

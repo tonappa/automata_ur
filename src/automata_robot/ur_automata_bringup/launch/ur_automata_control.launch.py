@@ -51,13 +51,13 @@ def generate_launch_description():
         DeclareLaunchArgument(
             "ur_type",
             default_value=cfg["robot"]["type"],
-            description="UR robot model. Default letto da automata_config.yaml.",
+            description="UR robot model. Default read from automata_config.yaml.",
         ),
         DeclareLaunchArgument(
             "robot_ip",
             default_value=cfg["robot"]["ip"],
             description="IP address of the UR controller (URSim or real). "
-                        "Default letto da automata_config.yaml.",
+                        "Default read from automata_config.yaml.",
         ),
         DeclareLaunchArgument(
             "headless_mode",

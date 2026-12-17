@@ -266,7 +266,7 @@ int ScanTsp::run()
   scene = fetch_planning_scene(node, model, logger);
   current = move_group->getCurrentState(10.0);
   if (!current) {
-    std::fprintf(stderr, "Stato attuale del robot non disponibile (/joint_states?).\n");
+    std::fprintf(stderr, "Current state of the robot not available (/joint_states missing?).\n");
     return shutdown(1);
   }
   current->copyJointGroupPositions(jmg, current_joints);
@@ -276,8 +276,8 @@ int ScanTsp::run()
   for (const std::string & name : joint_names) {
     const moveit::core::VariableBounds & b = model->getVariableBounds(name);
     if (!b.velocity_bounded_ || !b.acceleration_bounded_) {
-      std::fprintf(stderr, "Giunto %s senza limite di velocita' o accelerazione nel modello: "
-                   "lanciare con scan_tsp.launch.py (carica joint_limits.yaml).\n", name.c_str());
+      std::fprintf(stderr, "Joint %s without velocity or acceleration limit in the model: "
+                   "launch with scan_tsp.launch.py (it loads joint_limits.yaml).\n", name.c_str());
       return shutdown(1);
     }
     max_velocity.push_back(b.max_velocity_);

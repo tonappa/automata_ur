@@ -31,15 +31,15 @@ def parse_event(text):
     try:
         data = json.loads(text)
     except ValueError:
-        return None, "JSON non valido"
+        return None, "JSON not valid"
     if not isinstance(data, dict):
-        return None, "JSON non valido"
+        return None, "JSON not valid"
     event = data.get("event")
     if event not in EVENT_STATES:
-        return None, "evento sconosciuto '%s'" % event
+        return None, "unknown event '%s'" % event
     object_id = data.get("object_id")
     if not isinstance(object_id, str) or not OBJECT_ID_OK.match(object_id):
-        return None, "object_id non valido '%s' (ammessi lettere, numeri, _ . -)" % object_id
+        return None, "object_id not valid '%s' (allowed: letters, digits, _ . -)" % object_id
     return event, object_id
 
 
@@ -102,7 +102,7 @@ class OrchestratorInterface(Node):
         self.create_subscription(Bool, program_topic, self.on_program, latched)
         self.create_timer(period, self.publish_status)
 
-        log("Orchestratore: eventi su %s, stato '%s' su %s ogni %.1f s"
+        log("Orchestrator: events on %s, state of '%s' on %s every %.1f s"
             % (event_topic, self.name, status_topic, period))
 
     def on_joints(self, msg):
@@ -116,32 +116,32 @@ class OrchestratorInterface(Node):
         """Empty when the robot can start a task right now."""
         for event, pub in self.start_pubs.items():
             if pub.get_subscription_count() == 0:
-                return "il nodo di %s non e' in attesa" % event
+                return "the node of %s is not waiting" % event
         if not self.program_running:
-            return "External Control non in esecuzione (Play)"
+            return "External Control not running (Play)"
         if time.monotonic() - self.joints_time > JOINTS_TIMEOUT_S:
-            return "/joint_states assente"
+            return "/joint_states missing"
         if not in_home(self.positions, self.home, self.home_tolerance):
-            return "robot non in home"
+            return "robot not in home"
         return ""
 
     def on_event(self, msg):
         event, detail = parse_event(msg.data)
         if event is None:
-            log("Evento ignorato: %s" % detail)
+            log("Event ignored: %s" % detail)
             return
         if self.activity is not None:
-            log("Evento %s ignorato: %s in corso." % (event, EVENT_STATES[self.activity]))
+            log("Event %s ignored: %s in progress." % (event, EVENT_STATES[self.activity]))
             return
         if event not in self.start_pubs:
-            log("Evento %s ignorato: non attivo in questo avvio." % event)
+            log("Event %s ignored: not active in this bring-up." % event)
             return
         reason = self.not_ready_reason()
         if reason:
-            log("Evento %s ignorato: robot non pronto (%s)." % (event, reason))
+            log("Event %s ignored: robot not ready (%s)." % (event, reason))
             return
         self.activity = event
-        log("Evento %s: oggetto '%s'" % (event, detail))
+        log("Event %s: object '%s'" % (event, detail))
         self.start_pubs[event].publish(String(data=detail))
         self.publish_status()
 
@@ -149,7 +149,7 @@ class OrchestratorInterface(Node):
         if self.activity != event:
             return
         self.activity = None
-        log("Fine di %s: %s" % (event, msg.data))
+        log("End of %s: %s" % (event, msg.data))
         self.publish_status()
 
     def publish_status(self):
@@ -161,7 +161,7 @@ class OrchestratorInterface(Node):
             state = "" if reason else READY
         if (state, reason) != self.last_logged:
             self.last_logged = (state, reason)
-            log("Stato: %s" % (state or "non pronto (%s), nessun messaggio" % reason))
+            log("State: %s" % (state or "not ready (%s), no message" % reason))
         if state:
             self.status_pub.publish(String(data=status_text(state, self.name)))
 

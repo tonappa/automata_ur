@@ -3,7 +3,7 @@
 <package format="3">
   <name>ur_automata_scene</name>
   <version>0.0.1</version>
-  <description>Pubblica la planning scene (tavolo, supporti, sfera marker) per la cella ur_automata.</description>
+  <description>Publishes the planning scene (table, supports, center marker) of the ur_automata cell.</description>
   <maintainer email="do.park@iit.it">Do Won Park</maintainer>
   <license>BSD-3-Clause</license>
 

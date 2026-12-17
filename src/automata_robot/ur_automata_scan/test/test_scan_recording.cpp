@@ -34,7 +34,7 @@ static ScanRecording sample_recording()
   wp.points = {p0, p1};
 
   RecordedSegment home;
-  home.label = "posa home";
+  home.label = "pose home";
   home.joint_names = {"a", "b"};
   home.points = {p1};
 

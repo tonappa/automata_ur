@@ -37,7 +37,7 @@ static void on_hsi_status(const std_msgs::msg::String::SharedPtr msg)
 {
   nlohmann::json status = nlohmann::json::parse(msg->data, nullptr, false);   // false: no exceptions
   if (status.is_discarded() || !status.is_object()) {
-    std::printf("Stato HSI non valido (non JSON): %s\n", msg->data.c_str());
+    std::printf("HSI state not valid (not JSON): %s\n", msg->data.c_str());
     std::fflush(stdout);
     return;
   }
@@ -64,7 +64,7 @@ static bool move_to_joints(MoveGroup & move_group, const std::vector<double> & t
     move_group.setPlannerId(pipeline[1]);
     MoveGroup::Plan plan;
     if (move_group.plan(plan) == moveit::core::MoveItErrorCode::SUCCESS) {
-      std::printf("  pianificato con %s %s\n", pipeline[0].c_str(), pipeline[1].c_str());
+      std::printf("  planned with %s %s\n", pipeline[0].c_str(), pipeline[1].c_str());
       std::fflush(stdout);
       return move_group.execute(plan) == moveit::core::MoveItErrorCode::SUCCESS;
     }
@@ -119,7 +119,7 @@ int main(int argc, char ** argv)
   const double ik_timeout     = 0.05;   // s per IK call
 
   if (speed <= 0.0 || speed > 1.0) {
-    std::fprintf(stderr, "speed deve essere tra 0 (escluso) e 1.0, non %.2f.\n", speed);
+    std::fprintf(stderr, "speed must be greater than 0 and at most 1.0, not %.2f.\n", speed);
     rclcpp::shutdown();
     return 1;
   }
@@ -127,7 +127,7 @@ int main(int argc, char ** argv)
   const double acceleration_scaling = tsf * speed * speed;
 
   if (center.size() != 3) {
-    std::fprintf(stderr, "scan_center deve avere 3 valori.\n");
+    std::fprintf(stderr, "scan_center must have exactly 3 values.\n");
     rclcpp::shutdown();
     return 1;
   }
@@ -144,7 +144,7 @@ int main(int argc, char ** argv)
   const moveit::core::RobotModelConstPtr model = move_group.getRobotModel();
   const moveit::core::JointModelGroup * jmg = model->getJointModelGroup(planning_group);
   if (!model->hasLinkModel(hsi_link) || !model->hasLinkModel(ee_link) || !model->hasLinkModel(pose_link)) {
-    std::fprintf(stderr, "Link %s, %s o %s assente nel modello del robot.\n", hsi_link.c_str(), ee_link.c_str(),
+    std::fprintf(stderr, "Link %s, %s or %s missing in the robot model.\n", hsi_link.c_str(), ee_link.c_str(),
                  pose_link.c_str());
     rclcpp::shutdown();
     spinner.join();
@@ -155,7 +155,7 @@ int main(int argc, char ** argv)
   moveit::core::RobotState home_state(model);
   home_state.setToDefaultValues();
   if (!home_state.setToDefaultValues(jmg, home_pose_name)) {
-    std::fprintf(stderr, "Posa '%s' assente nello SRDF.\n", home_pose_name.c_str());
+    std::fprintf(stderr, "Pose '%s' missing in the SRDF.\n", home_pose_name.c_str());
     rclcpp::shutdown();
     spinner.join();
     return 1;
@@ -174,7 +174,7 @@ int main(int argc, char ** argv)
   auto start_sub = node->create_subscription<std_msgs::msg::String>(
     start_topic, 10, [](const std_msgs::msg::String::SharedPtr msg) {
       if (g_running.load()) {
-        std::printf("Start HSI '%s' ignorato: misura in corso.\n", msg->data.c_str());
+        std::printf("Start HSI '%s' ignored: measurement in progress.\n", msg->data.c_str());
         std::fflush(stdout);
         return;
       }
@@ -183,8 +183,8 @@ int main(int argc, char ** argv)
     });
   auto status_sub = node->create_subscription<std_msgs::msg::String>(status_topic, 10, on_hsi_status);
 
-  std::printf("HSI: %.2f m sopra il centro [%.3f, %.3f, %.3f], link %s, speed %.2f (velocita' %.2f, "
-              "accelerazione %.3f), wait_for_hsi %s\n"
+  std::printf("HSI: %.2f m above the center [%.3f, %.3f, %.3f], link %s, speed %.2f (velocity %.2f, "
+              "acceleration %.3f), wait_for_hsi %s\n"
               "Topic: start %s | acquire %s | status %s | done %s\n",
               distance, center[0], center[1], center[2], hsi_link.c_str(), speed, velocity_scaling,
               acceleration_scaling,
@@ -192,7 +192,7 @@ int main(int argc, char ** argv)
               start_topic.c_str(), acquire_topic.c_str(), status_topic.c_str(), done_topic.c_str());
 
   while (rclcpp::ok()) {
-    std::printf("\nIn attesa dell'oggetto su %s\n", start_topic.c_str());
+    std::printf("\nWaiting for the object on %s\n", start_topic.c_str());
     std::fflush(stdout);
     std::string object_name;
     while (rclcpp::ok() && object_name.empty()) {
@@ -205,7 +205,7 @@ int main(int argc, char ** argv)
     }
     if (!rclcpp::ok()) break;
     g_running = true;
-    std::printf("\n=== Misura HSI di '%s' ===\n", object_name.c_str());
+    std::printf("\n=== HSI measurement of '%s' ===\n", object_name.c_str());
     std::fflush(stdout);
     const auto t0 = std::chrono::steady_clock::now();
     bool ok = true;
@@ -214,7 +214,7 @@ int main(int argc, char ** argv)
     // 1. Only from home: never in the middle of a 3D scan.
     moveit::core::RobotStatePtr now_ptr = move_group.getCurrentState(5.0);
     if (!now_ptr) {
-      std::fprintf(stderr, "Stato attuale del robot non disponibile (/joint_states?).\n");
+      std::fprintf(stderr, "Current state of the robot not available (/joint_states missing?).\n");
       ok = false;
     } else {
       std::vector<double> now_joints;
@@ -224,7 +224,7 @@ int main(int argc, char ** argv)
         worst = std::max(worst, std::abs(now_joints[k] - home_joints[k]));
       }
       if (worst > home_tolerance) {
-        std::fprintf(stderr, "Il robot non e' in '%s' (giunto piu' lontano: %.3f rad): misura rifiutata.\n",
+        std::fprintf(stderr, "The robot is NOT in '%s' (farthest joint: %.3f rad): measurement refused.\n",
                      home_pose_name.c_str(), worst);
         ok = false;
       }
@@ -265,10 +265,10 @@ int main(int argc, char ** argv)
         }
       }
       if (best_joints.empty()) {
-        std::fprintf(stderr, "Nessuna configurazione senza collisioni a %.2f m sopra il centro.\n", distance);
+        std::fprintf(stderr, "Cannot find a collision-free configuration %.2f m above the center.\n", distance);
         ok = false;
       } else {
-        std::printf("Posa HSI: rotazione %.0f gradi, movimento dei giunti da %s:", best_yaw_deg,
+        std::printf("HSI pose: rotation %.0f deg, joint motion from %s:", best_yaw_deg,
                     home_pose_name.c_str());
         for (size_t k = 0; k < best_joints.size(); ++k) {
           std::printf(" %+.2f", best_joints[k] - home_joints[k]);
@@ -280,11 +280,11 @@ int main(int argc, char ** argv)
 
     // 3. Move above the pole.
     if (ok) {
-      std::printf("Vado sopra il polo nord...\n");
+      std::printf("Moving above the north pole...\n");
       std::fflush(stdout);
       moved = true;
       if (!move_to_joints(move_group, best_joints)) {
-        std::fprintf(stderr, "Movimento verso la posa HSI non riuscito.\n");
+        std::fprintf(stderr, "Motion to the HSI pose failed.\n");
         ok = false;
       }
     }
@@ -310,14 +310,14 @@ int main(int argc, char ** argv)
       acquire_pub->publish(msg);
       std::printf("  -> %s\n", text);
       if (wait_for_hsi) {
-        std::printf("  attendo measure_complete su %s ...\n", status_topic.c_str());
+        std::printf("  waiting for measure_complete on %s ...\n", status_topic.c_str());
         std::fflush(stdout);
         const auto wait_t0 = std::chrono::steady_clock::now();
         while (!g_hsi_done.load() && rclcpp::ok()) std::this_thread::sleep_for(std::chrono::milliseconds(20));
-        std::printf("  misura fatta (%.1f s)\n",
+        std::printf("  measurement done (%.1f s)\n",
                     std::chrono::duration<double>(std::chrono::steady_clock::now() - wait_t0).count());
       } else {
-        std::printf("  wait_for_hsi false: resto in posa %.1f s\n", wait_s);
+        std::printf("  wait_for_hsi false: staying at the pose for %.1f s\n", wait_s);
         std::fflush(stdout);
         std::this_thread::sleep_for(std::chrono::duration<double>(wait_s));
       }
@@ -330,10 +330,10 @@ int main(int argc, char ** argv)
 
     // 5. Back home (also after a failed motion), then done.
     if (moved && rclcpp::ok()) {
-      std::printf("Torno in %s...\n", home_pose_name.c_str());
+      std::printf("Going back to %s...\n", home_pose_name.c_str());
       std::fflush(stdout);
       if (!move_to_joints(move_group, home_joints)) {
-        std::fprintf(stderr, "Ritorno in %s non riuscito.\n", home_pose_name.c_str());
+        std::fprintf(stderr, "Return to %s failed.\n", home_pose_name.c_str());
         ok = false;
       }
     }
@@ -342,7 +342,7 @@ int main(int argc, char ** argv)
     done_msg.data = "hsi " + object_name;
     if (!ok) done_msg.data += " ERROR";
     done_pub->publish(done_msg);
-    std::printf("Misura HSI di '%s' %s in %.1f s -> %s\n", object_name.c_str(), ok ? "completata" : "NON riuscita",
+    std::printf("HSI measurement of '%s' %s in %.1f s -> %s\n", object_name.c_str(), ok ? "completed" : "FAILED",
                 std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count(),
                 done_msg.data.c_str());
     std::fflush(stdout);

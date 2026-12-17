@@ -121,9 +121,9 @@ def generate_launch_description():
         DeclareLaunchArgument(
             "ur_type",
             default_value=cfg["robot"]["type"],
-            description="UR robot model (ur5, ur5e, ...). Default letto da automata_config.yaml. "
-                        "DEVE coincidere con quello passato a ur_automata_control.launch.py: altrimenti "
-                        "il modello cinematico del move_group non corrisponde al TF pubblicato dal driver.",
+            description="UR robot model (ur5, ur5e, ...). Default read from automata_config.yaml. "
+                        "MUST be the same passed to ur_automata_control.launch.py: otherwise "
+                        "the kinematic model of move_group does not match the TF published by the driver.",
         ),
         DeclareLaunchArgument(
             "kinematics_params_file",

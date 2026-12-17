@@ -6,7 +6,7 @@
 TEST(FrustumMarkers, OnePerWaypointAndGreenWhenReached)
 {
   RecordedSegment home;
-  home.label = "posa home";
+  home.label = "pose home";
 
   RecordedSegment wp;
   wp.label = "wp 7";
@@ -25,7 +25,7 @@ TEST(FrustumMarkers, OnePerWaypointAndGreenWhenReached)
   EXPECT_DOUBLE_EQ(arr.markers[0].pose.position.z, 0.3);
   EXPECT_FLOAT_EQ(arr.markers[0].color.g, 0.5f);
 
-  set_frustum_reached(arr, 0);   // "posa home": nothing changes
+  set_frustum_reached(arr, 0);   // "pose home": nothing changes
   EXPECT_FLOAT_EQ(arr.markers[0].color.g, 0.5f);
 
   set_frustum_reached(arr, 2);

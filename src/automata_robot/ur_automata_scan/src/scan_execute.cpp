@@ -39,7 +39,7 @@ static void on_camera_status(const std_msgs::msg::String::SharedPtr msg)
 {
   nlohmann::json status = nlohmann::json::parse(msg->data, nullptr, false);   // false: no exceptions
   if (status.is_discarded() || !status.is_object()) {
-    std::printf("        stato camera non valido (non JSON): %s\n", msg->data.c_str());
+    std::printf("        camera state not valid (not JSON): %s\n", msg->data.c_str());
     std::fflush(stdout);
     return;
   }
@@ -61,33 +61,33 @@ int ScanTsp::run_execute()
   ScanPlan saved;
   std::string error;
   if (!load_plan(plan_path, saved, error)) {
-    std::fprintf(stderr, "Piano non leggibile: %s\nPianificare con mode:=plan.\n", error.c_str());
+    std::fprintf(stderr, "Cannot read the plan: %s\nPlan with mode:=plan.\n", error.c_str());
     return shutdown(1);
   }
   const double load_s = seconds_since(load_t0);
   const auto check_t0 = std::chrono::steady_clock::now();
   const PlanData & d = saved.data;
   const ScanRecording & rec = saved.recording;
-  std::printf("Piano: %s (%s, ordine %s)  %zu movimenti, %d/%d waypoint\n", plan_path.c_str(),
+  std::printf("Plan: %s (%s, order %s)  %zu motions, %d/%d waypoints\n", plan_path.c_str(),
               rec.created.c_str(), d.method.c_str(), rec.segments.size(),
               rec.waypoints_reached, rec.waypoints_total);
 
   std::vector<std::string> reasons;
   char buf[256];
   if (rec.planning_group != planning_group || rec.end_effector_link != ee_link || rec.global_frame != global_frame) {
-    reasons.push_back("gruppo, end effector o frame diversi da quelli attuali");
+    reasons.push_back("group, end effector or frame different from the current ones");
   }
-  if (d.joint_names != joint_names) reasons.push_back("giunti del gruppo diversi da quelli del modello");
+  if (d.joint_names != joint_names) reasons.push_back("joints of the group different from those of the model");
   for (const auto & kv : waypoint_params) {
     auto it = d.waypoint_params.find(kv.first);
     if (it == d.waypoint_params.end() || it->second != kv.second) {
-      std::snprintf(buf, sizeof(buf), "parametro %s: nel piano %s, ora %s", kv.first.c_str(),
-                    it == d.waypoint_params.end() ? "assente" : it->second.c_str(), kv.second.c_str());
+      std::snprintf(buf, sizeof(buf), "parameter %s: %s in the plan, %s now", kv.first.c_str(),
+                    it == d.waypoint_params.end() ? "missing" : it->second.c_str(), kv.second.c_str());
       reasons.push_back(buf);
     }
   }
   if (d.waypoints.size() != waypoint_values.size()) {
-    std::snprintf(buf, sizeof(buf), "waypoint: %zu nel piano, %zu ora", d.waypoints.size(), waypoint_values.size());
+    std::snprintf(buf, sizeof(buf), "waypoints: %zu in the plan, %zu now", d.waypoints.size(), waypoint_values.size());
     reasons.push_back(buf);
   } else {
     int moved = 0;
@@ -99,26 +99,26 @@ int ScanTsp::run_execute()
       if (dist > 0.001 || angle > M_PI / 180.0) ++moved;
     }
     if (moved > 0) {
-      std::snprintf(buf, sizeof(buf), "%d waypoint in posizione diversa (centro o raggio della sfera cambiati)", moved);
+      std::snprintf(buf, sizeof(buf), "%d waypoints in a different position (center or radius of the sphere changed)", moved);
       reasons.push_back(buf);
     }
   }
   if (std::abs(d.scaling - scaling) > 1e-6) {
-    std::snprintf(buf, sizeof(buf), "trajectory_scaling_factor: nel piano %.3f, ora %.3f", d.scaling, scaling);
+    std::snprintf(buf, sizeof(buf), "trajectory_scaling_factor: %.3f in the plan, %.3f now", d.scaling, scaling);
     reasons.push_back(buf);
   }
   for (size_t k = 0; k < joint_names.size() && k < d.max_velocity.size() && k < d.max_acceleration.size(); ++k) {
     if (std::abs(d.max_velocity[k] - max_velocity[k]) > 1e-6 ||
         std::abs(d.max_acceleration[k] - max_acceleration[k]) > 1e-6) {
-      std::snprintf(buf, sizeof(buf), "limiti di velocita'/accelerazione di %s cambiati", joint_names[k].c_str());
+      std::snprintf(buf, sizeof(buf), "velocity/acceleration limits of %s changed", joint_names[k].c_str());
       reasons.push_back(buf);
     }
   }
   if (d.start_joints.size() != current_joints.size()) {
-    reasons.push_back("stato iniziale del piano assente o con un numero di giunti diverso");
+    reasons.push_back("start state of the plan missing or with a different number of joints");
   }
   if (!scene) {
-    reasons.push_back("planning scene non disponibile: impossibile controllare scena e collisioni");
+    reasons.push_back("planning scene not available: cannot check scene and collisions");
   } else {
     std::map<std::string, std::vector<double>> now_boxes;
     for (const SceneObjectBox & b : scene_boxes(*scene)) now_boxes[b.id] = b.box;
@@ -127,18 +127,18 @@ int ScanTsp::run_execute()
       saved_ids.insert(b.id);
       auto it = now_boxes.find(b.id);
       if (it == now_boxes.end()) {
-        reasons.push_back("oggetto '" + b.id + "' della scena non c'e' piu'");
+        reasons.push_back("object '" + b.id + "' is no longer in the scene");
         continue;
       }
       double worst = 0.0;
       for (size_t k = 0; k < 6; ++k) worst = std::max(worst, std::abs(it->second[k] - b.box[k]));
       if (worst > 0.001) {
-        std::snprintf(buf, sizeof(buf), "oggetto '%s' spostato o cambiato (%.1f mm)", b.id.c_str(), worst * 1000.0);
+        std::snprintf(buf, sizeof(buf), "object '%s' moved or changed (%.1f mm)", b.id.c_str(), worst * 1000.0);
         reasons.push_back(buf);
       }
     }
     for (const auto & kv : now_boxes) {
-      if (saved_ids.count(kv.first) == 0) reasons.push_back("oggetto '" + kv.first + "' nuovo nella scena");
+      if (saved_ids.count(kv.first) == 0) reasons.push_back("object '" + kv.first + "' is new in the scene");
     }
   }
   // Camera poses with the current model, joints known, no collisions.
@@ -166,7 +166,7 @@ int ScanTsp::run_execute()
         st.setVariablePositions(seg.joint_names, p.positions);
         st.update();
         if (scene->isStateColliding(st, planning_group)) {
-          std::snprintf(buf, sizeof(buf), "il movimento '%s' (t = %.2f s) collide con la scena attuale",
+          std::snprintf(buf, sizeof(buf), "motion '%s' (t = %.2f s) collides with the current scene",
                         seg.label.c_str(), p.time);
           collision_at = buf;
           break;
@@ -174,24 +174,24 @@ int ScanTsp::run_execute()
       }
     }
   }
-  if (!joints_known) reasons.push_back("il piano usa giunti assenti nel modello");
+  if (!joints_known) reasons.push_back("the plan uses joints missing in the model");
   if (camera_mismatches > 0) {
-    std::snprintf(buf, sizeof(buf), "%d waypoint: la camera non torna con il modello attuale (TCP, end effector "
-                  "o base cambiati)", camera_mismatches);
+    std::snprintf(buf, sizeof(buf), "%d waypoints: the camera pose does not match the current model (TCP, end effector "
+                  "or base changed)", camera_mismatches);
     reasons.push_back(buf);
   }
   if (!collision_at.empty()) reasons.push_back(collision_at);
   const double check_s = seconds_since(check_t0);
 
   if (!reasons.empty()) {
-    std::fprintf(stderr, "\nPiano NON riutilizzabile:\n");
+    std::fprintf(stderr, "\nPlan NOT reusable:\n");
     for (const std::string & r : reasons) std::fprintf(stderr, "  - %s\n", r.c_str());
-    std::fprintf(stderr, "Ripianificare con mode:=plan plan_file:=<nuovo file> (docs/scan.md).\n");
+    std::fprintf(stderr, "Plan again with mode:=plan plan_file:=<new file> (docs/scan.md).\n");
     return shutdown(1);
   }
   double motion_s = 0.0;
   for (const RecordedSegment & seg : rec.segments) motion_s += seg.points.back().time / speed;
-  std::printf("Controlli superati. Caricamento %.3f s, controlli %.3f s. Movimenti del piano: %.1f s (speed %.2f)\n",
+  std::printf("Checks passed. Loading %.3f s, checks %.3f s. Motions of the plan: %.1f s (speed %.2f)\n",
               load_s, check_s, motion_s, speed);
 
   // Photo numbers: 1 at the north pole ... N at the south pole, ring by ring,
@@ -213,14 +213,14 @@ int ScanTsp::run_execute()
   });
   std::map<int, int> photo_number;   // waypoint index -> photo number (1..N)
   for (size_t k = 0; k < visited.size(); ++k) photo_number[visited[k]] = static_cast<int>(k) + 1;
-  std::printf("Foto numerate da 1 (polo nord) a %zu (polo sud).\n", visited.size());
+  std::printf("Photos numbered from 1 (north pole) to %zu (south pole).\n", visited.size());
 
   auto capture_pub  = node->create_publisher<std_msgs::msg::String>(capture_topic, 10);
   auto done_pub     = node->create_publisher<std_msgs::msg::String>(done_topic, 10);
   auto start_sub = node->create_subscription<std_msgs::msg::String>(
     start_topic, 10, [](const std_msgs::msg::String::SharedPtr msg) {
       if (g_scan_running.load()) {
-        std::printf("Start '%s' ignorato: scansione in corso.\n", msg->data.c_str());
+        std::printf("Start '%s' ignored: photogrammetry in progress.\n", msg->data.c_str());
         std::fflush(stdout);
         return;
       }
@@ -236,14 +236,14 @@ int ScanTsp::run_execute()
   auto set_lights = [&](bool on) {
     if (!light_pub) return;
     if (light_pub->get_subscription_count() == 0) {
-      std::fprintf(stderr, "Nessuno ascolta su %s (ur_io_ros2_manager avviato?): luci non comandate.\n",
+      std::fprintf(stderr, "Nobody listens on %s (ur_io_ros2_manager started?): lights NOT switched.\n",
                    light_topic.c_str());
       return;
     }
     std_msgs::msg::Bool msg;
     msg.data = on;
     light_pub->publish(msg);
-    std::printf("Luci %s (%s)\n", on ? "accese" : "spente", light_topic.c_str());
+    std::printf("Lights %s (%s)\n", on ? "on" : "off", light_topic.c_str());
     std::fflush(stdout);
   };
   // Lights off at startup (Ctrl+C mid-scan leaves them on). Wait up to 5 s for
@@ -273,7 +273,7 @@ int ScanTsp::run_execute()
     if (robot1->visible()) {
       const double age = robot1->pose_age();
       if (age > 2.0 && !robot1_old_pose) {
-        std::printf("robot1 NON pubblica piu' la sua posizione (da %.0f s): uso l'ultima ricevuta.\n", age);
+        std::printf("robot1 is NOT publishing its position any more (for %.0f s): using the last one received.\n", age);
       }
       robot1_old_pose = age > 2.0;
     }
@@ -282,7 +282,7 @@ int ScanTsp::run_execute()
     std::string reason;
     while (rclcpp::ok() && robot1->blocks(*current, names, positions, reason)) {
       if (!waiting) {
-        std::printf("        robot1 sul prossimo movimento (%s): attendo che vada via...\n", reason.c_str());
+        std::printf("        robot1 in the way of the next motion (%s): waiting for it to leave...\n", reason.c_str());
         std::fflush(stdout);
         waiting = true;
       }
@@ -290,7 +290,7 @@ int ScanTsp::run_execute()
     }
     if (!waiting) return 0.0;
     const double waited = seconds_since(wait_t0);
-    if (rclcpp::ok()) std::printf("        via libera (%.1f s)\n", waited);
+    if (rclcpp::ok()) std::printf("        way free (%.1f s)\n", waited);
     std::fflush(stdout);
     return waited;
   };
@@ -299,7 +299,7 @@ int ScanTsp::run_execute()
   publish_first_frustums(markers_pub, markers);
 
   while (rclcpp::ok()) {
-    std::printf("\nIn attesa dell'oggetto su %s, es.:\n"
+    std::printf("\nWaiting for the object on %s, e.g.:\n"
                 "  ros2 topic pub --once %s std_msgs/msg/String \"{data: object_1}\"\n",
                 start_topic.c_str(), start_topic.c_str());
     std::fflush(stdout);
@@ -314,7 +314,7 @@ int ScanTsp::run_execute()
     }
     if (!rclcpp::ok()) break;
     g_scan_running = true;
-    std::printf("\n=== Scansione di '%s' ===\n", object_name.c_str());
+    std::printf("\n=== Photogrammetry of '%s' ===\n", object_name.c_str());
     std::fflush(stdout);
     set_lights(true);
 
@@ -323,7 +323,7 @@ int ScanTsp::run_execute()
 
     robot1_old_pose = false;
     if (robot1 && !robot1->visible()) {
-      std::printf("robot1 NON visibile (non pubblica i suoi giunti): scansione senza controllo su robot1.\n");
+      std::printf("robot1 NOT visible (it does not publish its joints): photogrammetry without checks on robot1.\n");
     }
 
     // Not in the start state of the plan: go there first (not counted in the time).
@@ -340,7 +340,7 @@ int ScanTsp::run_execute()
     }
     bool completed = true;
     if (move_to_start) {
-      std::printf("Vado nello stato iniziale del piano...\n");
+      std::printf("Moving to the start state of the plan...\n");
       std::fflush(stdout);
       wait_for_robot1(d.joint_names, {d.start_joints});
       move_group->setMaxVelocityScalingFactor(scaling * speed);
@@ -365,9 +365,9 @@ int ScanTsp::run_execute()
         }
       }
       if (start_ok) {
-        std::printf("Robot nello stato iniziale del piano.\n");
+        std::printf("Robot in the start state of the plan.\n");
       } else {
-        std::fprintf(stderr, "Impossibile portare il robot nello stato iniziale del piano.\n");
+        std::fprintf(stderr, "Cannot move the robot to the start state of the plan.\n");
         completed = false;
       }
       std::fflush(stdout);
@@ -401,7 +401,7 @@ int ScanTsp::run_execute()
         traj.joint_trajectory.points.push_back(point);
       }
       if (move_group->execute(traj) != moveit::core::MoveItErrorCode::SUCCESS) {
-        std::fprintf(stderr, "Movimento %zu/%zu ('%s') non eseguito: esecuzione interrotta.\n",
+        std::fprintf(stderr, "Motion %zu/%zu ('%s') not executed: execution interrupted.\n",
                      k + 1, rec.segments.size(), seg.label.c_str());
         completed = false;
         break;
@@ -432,11 +432,11 @@ int ScanTsp::run_execute()
         std_msgs::msg::String msg;
         msg.data = text;
         capture_pub->publish(msg);
-        std::printf("        -> %s (foto %d/%zu)\n", text, waypoints_done, visited.size());
+        std::printf("        -> %s (photo %d/%zu)\n", text, waypoints_done, visited.size());
         std::fflush(stdout);
 
         if (wait_for_next) {
-          std::printf("        attendo measure_complete su %s ...\n", status_topic.c_str());
+          std::printf("        waiting for measure_complete on %s ...\n", status_topic.c_str());
           std::fflush(stdout);
           const auto wait_t0 = std::chrono::steady_clock::now();
           while (!g_photo_done.load() && rclcpp::ok()) {
@@ -444,7 +444,7 @@ int ScanTsp::run_execute()
           }
           const double waited = seconds_since(wait_t0);
           photo_wait_s += waited;
-          std::printf("        foto fatta (%.1f s)\n", waited);
+          std::printf("        photo done (%.1f s)\n", waited);
         }
         {
           std::lock_guard<std::mutex> lock(g_photo_mutex);
@@ -468,11 +468,11 @@ int ScanTsp::run_execute()
     if (!completed) done_msg.data += " ERROR";
     done_pub->publish(done_msg);
     const double total_s = seconds_since(exec_t0);
-    std::printf("\nScansione di '%s' %s: %d/%zu foto in %.1f s (movimento %.1f s + attesa foto %.1f s) "
+    std::printf("\nPhotogrammetry of '%s' %s: %d/%zu photos in %.1f s (motion %.1f s + photo wait %.1f s) "
                 "-> %s\n",
-                object_name.c_str(), completed ? "completata" : "INTERROTTA", waypoints_done, visited.size(),
+                object_name.c_str(), completed ? "completed" : "INTERRUPTED", waypoints_done, visited.size(),
                 total_s, total_s - photo_wait_s - robot1_wait_s, photo_wait_s, done_msg.data.c_str());
-    if (robot1_wait_s > 0.0) std::printf("Attesa di robot1: %.1f s\n", robot1_wait_s);
+    if (robot1_wait_s > 0.0) std::printf("Wait for robot1: %.1f s\n", robot1_wait_s);
     std::fflush(stdout);
     g_scan_running = false;
   }

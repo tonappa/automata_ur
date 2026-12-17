@@ -126,7 +126,7 @@ public:
       opt.wall_back_y, opt.wall_left_x, opt.wall_right_x, opt.wall_top_z,
       opt.base_xyz.x(), opt.base_xyz.y(), opt.base_xyz.z(),
       opt.base_rpy.x(), opt.base_rpy.y(), opt.base_rpy.z(),
-      (opt.base_xyz.isZero() && opt.base_rpy.isZero()) ? "" : " (parete di montaggio)");
+      (opt.base_xyz.isZero() && opt.base_rpy.isZero()) ? "" : " (mounting wall)");
 
     RCLCPP_INFO(
       get_logger(),

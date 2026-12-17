@@ -51,7 +51,7 @@ public:
   {
     if (!visible()) return false;
     if (!update()) {
-      reason = "robot1 non e' ancora nella scena di MoveIt";
+      reason = "robot1 is not in the MoveIt scene yet";
       return true;
     }
     collision_detection::DistanceRequest request;
@@ -66,7 +66,7 @@ public:
       const auto & closest = result.minimum_distance;
       if (result.collision || closest.distance < min_distance_) {
         char text[200];
-        std::snprintf(text, sizeof(text), "%s a %.1f cm da %s", closest.link_names[0].c_str(),
+        std::snprintf(text, sizeof(text), "%s at %.1f cm from %s", closest.link_names[0].c_str(),
                       100.0 * std::max(closest.distance, 0.0), closest.link_names[1].c_str());
         reason = text;
         return true;

@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="it">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AUTOMATA SCAN</title>
+<title>AUTOMATA PHOTOGRAMMETRY &amp; HSI</title>
 <style>
   :root {
     --glass: rgba(255, 255, 255, 0.42);
@@ -20,12 +20,14 @@
   body {
     margin: 0;
     min-height: 100vh;
+    display: flex;
+    flex-direction: column;
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", system-ui, sans-serif;
     color: var(--text);
     background: #e8ecf5;
     overflow-x: hidden;
   }
-  /* Colored blobs behind the glass */
+  /* Coloured blobs behind the glass */
   .blob { position: fixed; border-radius: 50%; filter: blur(80px); opacity: 0.75; z-index: -1; }
   .b1 { width: 520px; height: 520px; background: #7aa7ff; top: -140px; left: -120px; }
   .b2 { width: 460px; height: 460px; background: #ffb3d9; bottom: -160px; right: -100px; }
@@ -35,11 +37,26 @@
   h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; margin: 0; }
   h2 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 14px; }
 
-  /* Three columns: controls | scan view | log */
-  main { display: grid; grid-template-columns: 380px 1fr 360px; gap: 20px; padding: 16px 28px 28px; align-items: start; }
-  .left { display: flex; flex-direction: column; gap: 20px; }
-  @media (max-width: 1250px) { main { grid-template-columns: 380px 1fr; } .log-card { grid-column: 1 / -1; } #log { height: 280px !important; } }
-  @media (max-width: 900px) { main { grid-template-columns: 1fr; padding: 12px 16px; } header { padding: 18px 16px 4px; } }
+  /* Three columns of the same height */
+  main {
+    flex: 1; display: grid; gap: 20px; padding: 16px 28px 28px;
+    grid-template: "bringup      scan right" auto
+                   "orchestrator scan right" 1fr / 420px minmax(0, 1fr) 420px;
+  }
+  .bringup { grid-area: bringup; }
+  .orchestrator { grid-area: orchestrator; }
+  .scan { grid-area: scan; }
+  .right { grid-area: right; display: grid; grid-template: 1fr 2fr / minmax(0, 1fr); gap: 20px; }   /* history 1/3, log 2/3 */
+  /* The last element of these windows takes the free height: its content scrolls, it never stretches the page */
+  .scan, .history, .log { display: flex; flex-direction: column; min-width: 0; }
+  #view, #history, #log { flex: 1 0 auto; height: 0; }
+  @media (max-width: 1350px) {
+    main { grid-template: "bringup scan" auto "orchestrator scan" 1fr "right right" auto / 380px minmax(0, 1fr); }
+  }
+  @media (max-width: 900px) {
+    main { grid-template: "bringup" auto "orchestrator" auto "scan" auto "right" auto / minmax(0, 1fr); padding: 12px 16px; }
+    header { padding: 18px 16px 4px; }
+  }
 
   .glass {
     background: var(--glass);
@@ -105,20 +122,45 @@
   .done { font-size: 13px; padding: 8px 12px; border-radius: 12px; background: rgba(48, 209, 88, 0.16); }
   .done.error { background: rgba(255, 69, 58, 0.16); }
   .done small { color: var(--muted); margin-right: 6px; }
+  .done.neutral { background: rgba(118, 118, 128, 0.12); }
+  .done summary { cursor: pointer; font-weight: 600; }
+
+  /* One click selects the whole command */
+  .command { display: block; margin-top: 6px; padding: 8px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.55);
+             font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 11.5px; line-height: 1.5; color: var(--text);
+             overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
 
   .scan-head { display: flex; align-items: baseline; justify-content: space-between; }
   .percent { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
   .bar { height: 12px; border-radius: 999px; background: rgba(118, 118, 128, 0.16); overflow: hidden; margin: 8px 0 14px; }
   .bar div { height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg, #64d2ff, var(--green)); transition: width 0.5s; }
-  #view { width: 100%; height: max(440px, calc(100vh - 290px)); border-radius: 20px; overflow: hidden; background: rgba(255, 255, 255, 0.35); position: relative; }
+  #view { width: 100%; min-height: 400px; border-radius: 20px; overflow: hidden; background: rgba(255, 255, 255, 0.35); position: relative; }
   #view .empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 14px; }
 
+  #view .show { position: absolute; top: 12px; right: 16px; z-index: 1; display: flex; gap: 16px; }
+  #view .show label { margin: 0; cursor: pointer; }
+  #view .robots { position: absolute; bottom: 12px; left: 16px; z-index: 1; font-size: 12px; color: var(--muted); }
+  #view .robots span { margin-right: 14px; }
+  #view .robots .live::before { content: "● "; color: var(--green); }
+  #view .robots .off::before { content: "○ "; }
+
   #log { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 13px; line-height: 1.55;
-         height: max(400px, calc(100vh - 186px)); overflow-y: auto; background: rgba(255, 255, 255, 0.35); border-radius: 16px; padding: 12px 14px; }
+         min-height: 240px; overflow-y: auto; background: rgba(255, 255, 255, 0.35); border-radius: 16px; padding: 12px 14px; }
   #log div { white-space: pre-wrap; word-break: break-word; }
   #log .t { color: var(--muted); margin-right: 10px; }
   #log .error { color: #d70015; }
   #log .ok { color: #248a3d; }
+
+  .timers { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+  .timer { padding: 10px 14px; border-radius: 16px; background: rgba(255, 255, 255, 0.35); min-width: 0; }
+  .timer.run { background: rgba(48, 209, 88, 0.16); }
+  .timer.error { background: rgba(255, 69, 58, 0.16); }
+  .timer .name { font-size: 12px; color: var(--muted); }
+  .timer .time { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .timer .who { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 16px; }
+
+  #history { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 12px; line-height: 1.55; margin: 0;
+             min-height: 140px; overflow: auto; background: rgba(255, 255, 255, 0.35); border-radius: 16px; padding: 12px; }
 
   .light-row { margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, 0.7); }
   .light-row span { font-size: 15px; font-weight: 500; }
@@ -145,85 +187,114 @@
 <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
 
 <header>
-  <h1>AUTOMATA SCAN</h1>
-  <div class="status"><div class="dot" id="dot"></div><span id="status">Fermo</span></div>
+  <h1>AUTOMATA PHOTOGRAMMETRY &amp; HSI</h1>
+  <div class="status"><div class="dot" id="dot"></div><span id="status">Stopped</span></div>
 </header>
 
 <main>
-  <div class="left">
-    <section class="glass">
-      <h2>Bring-up</h2>
-      <label for="plan">Sequenza (in recordings/)</label>
-      <input type="text" id="plan" placeholder="scan_tsp_real_bn_1.yaml" spellcheck="false">
+  <section class="glass bringup">
+    <h2>Bring-up</h2>
+    <label for="plan">Sequence (in recordings/)</label>
+    <input type="text" id="plan" placeholder="scan_tsp_real_bn_1.yaml" spellcheck="false">
 
-      <label>Modalità</label>
-      <div class="segmented">
-        <button id="mode-execute" class="on" onclick="setMode('execute')">Execute</button>
-        <button id="mode-plan" onclick="setMode('plan')">Plan</button>
-      </div>
+    <label>Mode</label>
+    <div class="segmented">
+      <button id="mode-execute" class="on" onclick="setMode('execute')">Execute</button>
+      <button id="mode-plan" onclick="setMode('plan')">Plan</button>
+    </div>
 
-      <label for="speed">Velocità</label>
-      <div class="speed-row">
-        <input type="range" id="speed" min="5" max="100" step="5" value="40">
-        <span id="speed-value">40%</span>
-      </div>
-      <div class="hint">Frazione della velocità del piano (speed <span id="speed-raw">0.40</span>), anche per l'HSI.</div>
+    <label for="speed">Speed</label>
+    <div class="speed-row">
+      <input type="range" id="speed" min="5" max="100" step="5" value="40">
+      <span id="speed-value">40%</span>
+    </div>
+    <div class="hint">Fraction of the speed of the plan (speed <span id="speed-raw">0.40</span>), also for the HSI.</div>
 
-      <div class="buttons">
-        <button class="btn" id="btn-start" onclick="startLaunch(false)">Avvia</button>
-        <button class="btn orange" id="btn-pause" onclick="post('/api/pause')">Pausa</button>
-        <button class="btn green" id="btn-resume" onclick="post('/api/resume')">Riprendi</button>
-        <button class="btn red" id="btn-stop" onclick="post('/api/stop')">Stop</button>
-        <button class="btn ghost" id="btn-home" onclick="post('/api/home', {speed: speed.value / 100})">Home</button>
-        <button class="btn ghost" id="btn-reset" onclick="doReset()">Reset</button>
-      </div>
+    <div class="buttons">
+      <button class="btn" id="btn-start" onclick="startLaunch(false)">Start</button>
+      <button class="btn orange" id="btn-pause" onclick="post('/api/pause')">Pause</button>
+      <button class="btn green" id="btn-resume" onclick="post('/api/resume')">Resume</button>
+      <button class="btn red" id="btn-stop" onclick="post('/api/stop')">Stop</button>
+      <button class="btn ghost" id="btn-home" onclick="post('/api/home', {speed: speed.value / 100})">Home</button>
+      <button class="btn ghost" id="btn-reset" onclick="doReset()">Reset</button>
+    </div>
 
-      <div class="row light-row">
-        <span>Luce scansione</span>
-        <label class="switch"><input type="checkbox" id="light" onchange="post('/api/light', {on: this.checked})"><span></span></label>
-      </div>
-    </section>
+    <div class="row light-row">
+      <span>Scan light</span>
+      <label class="switch"><input type="checkbox" id="light" onchange="post('/api/light', {on: this.checked})"><span></span></label>
+    </div>
+  </section>
 
-    <section class="glass">
-      <div class="row">
-        <h2 style="margin:0">Orchestratore simulato</h2>
-        <label class="switch"><input type="checkbox" id="orch" onchange="post('/api/orchestrator', {on: this.checked})"><span></span></label>
-      </div>
-      <div class="hint">Avvia il broker MQTT di test (~/mqtt_client_tutorial). La camera app va avviata a parte.</div>
+  <section class="glass orchestrator">
+    <div class="row">
+      <h2 style="margin:0">Simulated orchestrator</h2>
+      <label class="switch"><input type="checkbox" id="orch" onchange="post('/api/orchestrator', {on: this.checked})"><span></span></label>
+    </div>
+    <div class="hint">Starts the test MQTT broker (~/mqtt_client_tutorial). The camera app is started separately, in a terminal of this PC (without the camera: <b>--device sim</b>):</div>
+    <code class="command">cd ~/mqtt_client_tutorial &amp;&amp; ~/venvs/vimbax/bin/python applications/VimbaX/vimbax_mqtt_app.py --device real</code>
+    <div class="dones">
+      <details class="done neutral" id="broker">
+        <summary id="broker-text"></summary>
+        <div class="hint">1. Stop the bring-up and set <b>host: localhost</b> in this file:</div>
+        <code class="command">~/ur/src/automata_robot/ur_automata_bringup/config/mqtt_bridge.yaml</code>
+        <div class="hint">2. Build in a terminal of the container, then press Start:</div>
+        <code class="command">cd /home/ros/ur &amp;&amp; colcon build --packages-select ur_automata_bringup</code>
+        <div class="hint">For the real orchestrator do the same with the address of the broker of the cell.</div>
+      </details>
+    </div>
 
-      <label for="artifact" style="margin-top:16px">Nome artefatto</label>
-      <input type="text" id="artifact" placeholder="object_001" spellcheck="false">
+    <label for="artefact" style="margin-top:16px">Artefact name</label>
+    <input type="text" id="artefact" placeholder="object_001" spellcheck="false">
 
-      <div class="buttons">
-        <button class="btn mqtt" onclick="mqtt('scan_start')">Start scan</button>
-        <button class="btn mqtt" onclick="mqtt('hsi_start')">Start HSI</button>
-        <button class="btn ghost mqtt" onclick="mqtt('hsi_complete')">HSI measure_complete</button>
-      </div>
-      <div class="dones"><div class="done" id="robot-state"></div></div>
-    </section>
-  </div>
+    <div class="buttons">
+      <button class="btn mqtt" onclick="mqtt('scan_start')">Start photogrammetry</button>
+      <button class="btn mqtt" onclick="mqtt('hsi_start')">Start HSI</button>
+      <button class="btn ghost mqtt" onclick="mqtt('hsi_complete')">HSI measure_complete</button>
+    </div>
+    <div class="dones"><div class="done" id="robot-state"></div></div>
+  </section>
 
-  <section class="glass">
+  <section class="glass scan">
     <div class="scan-head">
-      <h2>Scansione</h2>
+      <h2>Photogrammetry</h2>
       <span class="hint" id="photos"></span>
     </div>
     <div class="percent" id="percent">0%</div>
     <div class="bar"><div id="bar"></div></div>
-    <div id="view"><div class="empty" id="view-empty">Le piramidi dei waypoint compaiono con Execute.</div></div>
+    <div class="timers">
+      <div class="timer" id="timer-Photogrammetry"><div class="name">Photogrammetry</div><div class="time">--:--</div><div class="who"></div></div>
+      <div class="timer" id="timer-HSI"><div class="name">HSI</div><div class="time">--:--</div><div class="who"></div></div>
+    </div>
+    <div id="view">
+      <div class="empty" id="view-empty">The robots and the waypoints appear after Start.</div>
+      <div class="show">
+        <label><input type="checkbox" id="show-robot1" checked> Robot1</label>
+        <label><input type="checkbox" id="show-robot2" checked> Robot2</label>
+        <label><input type="checkbox" id="show-platform" checked> Platform</label>
+        <label><input type="checkbox" id="show-waypoints" checked> Waypoints</label>
+      </div>
+      <div class="robots" id="robots"></div>
+    </div>
   </section>
 
-  <section class="glass log-card">
-    <h2>Log</h2>
-    <div id="log"></div>
-  </section>
+  <div class="right">
+    <section class="glass history">
+      <h2>Timing History</h2>
+      <pre id="history"></pre>
+    </section>
+
+    <section class="glass log">
+      <h2>Log</h2>
+      <div id="log"></div>
+    </section>
+  </div>
 </main>
 
 <div id="play">
   <div class="glass">
     <div class="icon"></div>
-    <h3>Premi Play sul teach pendant</h3>
-    <p>Programma External Control. Questo avviso sparisce da solo quando il robot è pronto.</p>
+    <h3>Press Play on the teach pendant</h3>
+    <p>External Control program. This message disappears by itself when the robot is ready.</p>
   </div>
 </div>
 
@@ -232,6 +303,7 @@
 <script>
   let mode = "execute";
   let lastLogKey = "";
+  let lastHistory = null;
 
   // Remember the fields between reloads (per browser only).
   function remember(id) {
@@ -240,7 +312,7 @@
     el.addEventListener("input", () => { try { localStorage.setItem("scan_gui_" + id, el.value); } catch (e) {} });
   }
   remember("plan");
-  remember("artifact");
+  remember("artefact");
   remember("speed");
 
   const speed = document.getElementById("speed");
@@ -273,7 +345,7 @@
       if (!data.ok && data.message && !data.confirm) toast(data.message, true);
       return data;
     } catch (e) {
-      toast("GUI server non raggiungibile.", true);
+      toast("GUI server not reachable.", true);
       return { ok: false };
     }
   }
@@ -285,26 +357,34 @@
   }
 
   function doReset() {
-    if (!confirm("Reset: ferma tutto, riavvia il bring-up in Execute e porta il robot in home. Procedere?")) return;
+    if (!confirm("Reset: stops everything, restarts the bring-up in Execute and moves the robot to home. Continue?")) return;
     post("/api/reset", { plan: document.getElementById("plan").value, speed: speed.value / 100 });
   }
 
   function mqtt(action) {
-    post("/api/mqtt", { action: action, name: document.getElementById("artifact").value });
+    post("/api/mqtt", { action: action, name: document.getElementById("artefact").value });
   }
 
   function escapeHtml(s) {
     return s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
   }
 
+  function showTimer(name, timer) {
+    const box = document.getElementById("timer-" + name);
+    box.querySelector(".time").textContent = timer.time;
+    box.querySelector(".who").textContent = timer.artefact + (timer.stopped ? " · STOP" : "");
+    box.classList.toggle("run", timer.running);
+    box.classList.toggle("error", timer.stopped);
+  }
+
   function render(s) {
-    const running = s.launch !== "fermo";
+    const running = s.launch !== "stopped";
     const execute = s.mode === "execute";
     const dot = document.getElementById("dot");
-    let label = "Fermo", cls = "";
-    if (s.busy) { label = s.busy + " in corso…"; cls = "pause"; }
-    else if (s.launch === "in arresto") { label = "In arresto"; cls = "stop"; }
-    else if (running && s.paused) { label = "In pausa"; cls = "pause"; }
+    let label = "Stopped", cls = "";
+    if (s.busy) { label = s.busy + " in progress…"; cls = "pause"; }
+    else if (s.launch === "stopping") { label = "Stopping"; cls = "stop"; }
+    else if (running && s.paused) { label = "Paused"; cls = "pause"; }
     else if (running) { label = (execute ? "Execute" : "Plan") + " · " + s.plan; cls = "run"; }
     document.getElementById("status").textContent = label;
     dot.className = "dot " + cls;
@@ -312,12 +392,12 @@
     const free = running && execute && !s.scan_busy && !s.hsi_busy && !s.busy;
     document.getElementById("btn-start").disabled = running || !!s.busy;
     document.getElementById("btn-home").disabled = !free;
-    document.getElementById("btn-reset").disabled = !!s.busy || s.launch === "in arresto";
+    document.getElementById("btn-reset").disabled = !!s.busy || s.launch === "stopping";
     const light = document.getElementById("light");
     light.checked = s.light === true;
-    light.disabled = s.launch !== "in esecuzione";
+    light.disabled = s.launch !== "running";
     document.getElementById("play").classList.toggle("show", s.need_play);
-    document.getElementById("btn-stop").disabled = s.launch !== "in esecuzione";
+    document.getElementById("btn-stop").disabled = s.launch !== "running";
     document.getElementById("btn-pause").disabled = !(running && execute && !s.paused);
     document.getElementById("btn-resume").disabled = !(running && execute && s.paused);
     document.getElementById("orch").checked = s.orchestrator;
@@ -326,7 +406,7 @@
     const pct = s.photo_total > 0 ? Math.round(100 * s.photo_done / s.photo_total) : 0;
     document.getElementById("percent").textContent = pct + "%";
     document.getElementById("bar").style.width = pct + "%";
-    document.getElementById("photos").textContent = s.photo_total > 0 ? "Foto " + s.photo_done + " / " + s.photo_total : "";
+    document.getElementById("photos").textContent = s.photo_total > 0 ? "Photo " + s.photo_done + " / " + s.photo_total : "";
 
     const logKey = s.log.length + "|" + (s.log.length ? s.log[s.log.length - 1].time + s.log[s.log.length - 1].text : "");
     if (logKey !== lastLogKey) {
@@ -337,11 +417,24 @@
       if (atBottom) box.scrollTop = box.scrollHeight;
     }
 
+    showTimer("Photogrammetry", s.timers.Photogrammetry);
+    showTimer("HSI", s.timers.HSI);
+    if (s.history !== lastHistory) {
+      lastHistory = s.history;
+      const box = document.getElementById("history");
+      box.textContent = s.history || "No measurement yet.";
+      box.scrollTop = box.scrollHeight;   // the last rows are the newest
+    }
+
+    const local = s.robot_broker === "localhost" || s.robot_broker === "127.0.0.1";
+    document.getElementById("broker-text").textContent = "Robot broker: " + (s.robot_broker || "unknown") + (local ? "" : " → set localhost");
+    document.getElementById("broker").className = "done" + (local ? "" : s.orchestrator ? " error" : " neutral");
+
     const robotState = document.getElementById("robot-state");
-    robotState.textContent = "Stato robot: " + (s.robot_state || "nessun messaggio (non pronto)");
+    robotState.textContent = "Robot state: " + (s.robot_state || "no message (not ready)");
     robotState.className = "done" + (s.robot_state ? "" : " error");
 
-    if (window.updatePyramids) window.updatePyramids(s.plan + "|" + s.waypoints.length, s.waypoints, s.center, s.reached);
+    if (window.updatePyramids) window.updatePyramids(s.plan + "|" + s.waypoints.length, s.waypoints, s.center, s.reached, s.platform_mesh);
   }
 
   async function poll() {
@@ -349,7 +442,7 @@
       const r = await fetch("/api/state");
       render(await r.json());
     } catch (e) {
-      document.getElementById("status").textContent = "GUI server spento";
+      document.getElementById("status").textContent = "GUI server off";
       document.getElementById("dot").className = "dot stop";
     }
     setTimeout(poll, 700);
@@ -360,12 +453,16 @@
 <script type="importmap">
 { "imports": {
     "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+    "three/examples/jsm/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+    "urdf-loader": "https://cdn.jsdelivr.net/npm/urdf-loader@0.12.3/src/URDFLoader.js"
 } }
 </script>
 <script type="module">
   import * as THREE from "three";
   import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+  import { STLLoader } from "three/addons/loaders/STLLoader.js";
+  import URDFLoader from "urdf-loader";
 
   const view = document.getElementById("view");
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -377,9 +474,21 @@
   camera.up.set(0, 0, 1);   // world frame: Z up
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8890a0, 2.2));
+  const sun = new THREE.DirectionalLight(0xffffff, 2.0);
+  sun.position.set(2, -1, 3);
+  scene.add(sun);
 
   const GREY = new THREE.Color(0x8e8e93);
   const GREEN = new THREE.Color(0x30d158);
+
+  // One colour for each part of the cell
+  const FLOOR_MATERIAL = new THREE.MeshLambertMaterial({ color: 0xf4f5f8 });
+  const PLATFORM_MATERIAL = new THREE.MeshLambertMaterial({ color: 0xc3cad9 });   // silver
+  const ROBOT_MATERIALS = {
+    robot1: new THREE.MeshLambertMaterial({ color: 0xbfa8f0 }),   // lilac
+    robot2: new THREE.MeshLambertMaterial({ color: 0x7fb0ff }),   // light blue
+  };
 
   // Camera pyramid in the waypoint frame: apex at the lens, optical axis = +Y.
   const L = 0.035, W = 0.016, H = 0.012;
@@ -399,15 +508,109 @@
   let currentKey = "";
   let pyramids = [];
 
-  window.updatePyramids = function (key, waypoints, centerXyz, reached) {
+  const showWaypoints = document.getElementById("show-waypoints");
+  showWaypoints.addEventListener("change", () => { if (group) group.visible = showWaypoints.checked; });
+
+  // --- Floor under the two robots (drawing only: the MoveIt table is in scan_scene_builder.cpp) and platform ---
+  const FLOOR_SIZE = [0.8, 1.6, 0.10];            // m, the long side goes from one robot to the other
+  const FLOOR_CENTER = [-0.083, 0.445, -0.051];   // halfway between the two robot bases
+  let cell = null;
+  let platform = null;
+  let cellKey = "";
+
+  const showPlatform = document.getElementById("show-platform");
+  showPlatform.addEventListener("change", () => { if (platform) platform.visible = showPlatform.checked; });
+
+  function updateCell(c, platformMesh) {
+    const key = c.join() + platformMesh;
+    if (c.length !== 3 || key === cellKey) return;
+    cellKey = key;
+    if (cell) scene.remove(cell);
+    cell = new THREE.Group();
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(...FLOOR_SIZE), FLOOR_MATERIAL);
+    floor.position.set(...FLOOR_CENTER);
+    cell.add(floor);
+    platform = new THREE.Group();   // the top of its disk is the scan centre
+    platform.visible = showPlatform.checked;
+    platform.position.set(c[0], c[1] + 0.20, c[2] - 0.445);
+    platform.rotation.set(Math.PI / 2, 0, -Math.PI / 2, "ZYX");
+    platform.scale.setScalar(0.001);
+    new STLLoader().load("/mesh/ur_automata_scene/meshes/" + platformMesh, geometry => {
+      platform.add(new THREE.Mesh(geometry, PLATFORM_MATERIAL));
+    });
+    cell.add(platform);
+    scene.add(cell);
+    controls.target.set(c[0], c[1], c[2]);
+    camera.position.set(c[0] + 1.9, c[1] - 0.9, c[2] + 0.8);
+  }
+
+  // --- Robots: model from /urdf/<name>, joints from /api/robots ---
+  const robots = {};   // name -> { id, model, target }
+
+  async function loadRobot(name, id) {
+    const text = await (await fetch("/urdf/" + name)).text();
+    const urdfLoader = new URDFLoader();
+    urdfLoader.packages = packageName => "/mesh/" + packageName;
+    const loadMesh = urdfLoader.loadMeshCb;
+    urdfLoader.loadMeshCb = (path, manager, done) => loadMesh(path, manager, mesh => {
+      done(mesh);   // this sets the material of the URDF: ours goes after it
+      mesh.traverse(part => { if (part.isMesh) part.material = ROBOT_MATERIALS[name]; });
+    });
+    if (robots[name]) scene.remove(robots[name].model);
+    const model = urdfLoader.parse(text);
+    for (const joint of Object.values(model.joints)) joint.ignoreLimits = true;   // draw what the robot says
+    model.visible = false;
+    scene.add(model);
+    robots[name] = { id: id, model: model, target: {} };
+  }
+
+  async function pollRobots() {
+    let anyLive = false;
+    try {
+      const data = await (await fetch("/api/robots")).json();
+      for (const name in data) {
+        const d = data[name];
+        if (!robots[name] || robots[name].id !== d.urdf_id) await loadRobot(name, d.urdf_id);
+        const robot = robots[name];
+        robot.model.position.set(d.base[0], d.base[1], d.base[2]);
+        robot.model.quaternion.set(d.base[3], d.base[4], d.base[5], d.base[6]);
+        if (d.live && !robot.model.visible) robot.model.setJointValues(d.joints);   // first pose: no animation
+        robot.model.visible = d.live && document.getElementById("show-" + name).checked;
+        robot.target = d.joints;
+        anyLive = anyLive || d.live;
+      }
+      for (const name in robots) if (!(name in data)) robots[name].model.visible = false;
+      document.getElementById("robots").innerHTML = Object.keys(data).sort().reverse().map(name =>
+        '<span class="' + (data[name].live ? "live" : "off") + '">' + name + (data[name].live ? "" : ": no data") + "</span>").join("");
+    } catch (e) {
+      for (const name in robots) robots[name].model.visible = false;   // never an old pose
+      document.getElementById("robots").textContent = "";
+      console.error(e);
+    }
+    setTimeout(pollRobots, anyLive ? 100 : 1000);
+  }
+  pollRobots();
+
+  // The joints arrive 10 times per second: smooth motion between two messages.
+  function moveRobots() {
+    for (const robot of Object.values(robots)) {
+      for (const name in robot.target) {
+        const joint = robot.model.joints[name];
+        if (joint) joint.setJointValue(joint.angle + (robot.target[name] - joint.angle) * 0.2);
+      }
+    }
+  }
+
+  window.updatePyramids = function (key, waypoints, centerXyz, reached, platformMesh) {
+    updateCell(centerXyz, platformMesh);
     if (key !== currentKey) {
       currentKey = key;
       if (group) scene.remove(group);
       group = new THREE.Group();
+      group.visible = showWaypoints.checked;
       pyramids = [];
-      document.getElementById("view-empty").style.display = waypoints.length ? "none" : "flex";
+      document.getElementById("view-empty").style.display = centerXyz.length ? "none" : "flex";
       if (waypoints.length) {
-        const center = new THREE.Vector3(centerXyz[0], centerXyz[1], centerXyz[2]);
         waypoints.forEach(w => {
           const edges = new THREE.LineSegments(edgeGeometry, new THREE.LineBasicMaterial({ color: GREY }));
           const face = new THREE.Mesh(faceGeometry, new THREE.MeshBasicMaterial({
@@ -419,13 +622,6 @@
           group.add(p);
           pyramids.push({ edges: edges, face: face });
         });
-        // Platform disk: the scan center is on its top face.
-        const plate = new THREE.Mesh(new THREE.CircleGeometry(0.15, 64),
-          new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6 }));
-        plate.position.copy(center);
-        group.add(plate);
-        controls.target.copy(center);
-        camera.position.set(center.x + 0.55, center.y - 0.55, center.z + 0.4);
       }
       scene.add(group);
     }
@@ -442,10 +638,10 @@
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
   }
-  window.addEventListener("resize", resize);
-  resize();
+  new ResizeObserver(resize).observe(view);
 
   (function loop() {
+    moveRobots();
     controls.update();
     renderer.render(scene, camera);
     requestAnimationFrame(loop);

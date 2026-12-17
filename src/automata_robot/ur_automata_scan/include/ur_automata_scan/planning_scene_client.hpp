@@ -33,7 +33,7 @@ inline planning_scene::PlanningScenePtr fetch_planning_scene(
   auto client = node->create_client<GetScene>("/get_planning_scene");
   if (!client->wait_for_service(std::chrono::seconds(5))) {
     RCLCPP_ERROR(logger,
-      "Service /get_planning_scene non disponibile: check collisioni lato client DISABILITATO.");
+      "Service /get_planning_scene not available: client-side collision check DISABLED.");
     return nullptr;
   }
 
@@ -52,7 +52,7 @@ inline planning_scene::PlanningScenePtr fetch_planning_scene(
   auto future = client->async_send_request(request);
   if (future.wait_for(std::chrono::seconds(5)) != std::future_status::ready) {
     RCLCPP_ERROR(logger,
-      "Timeout su /get_planning_scene: check collisioni lato client DISABILITATO.");
+      "Timeout on /get_planning_scene: client-side collision check DISABLED.");
     return nullptr;
   }
 
@@ -63,7 +63,7 @@ inline planning_scene::PlanningScenePtr fetch_planning_scene(
       if (is_robot1(id)) scene->getWorldNonConst()->removeObject(id);
     }
   }
-  RCLCPP_WARN(logger, "Planning scene locale caricata: %zu oggetti nel mondo.",
+  RCLCPP_WARN(logger, "Local planning scene loaded: %zu objects in the world.",
               scene->getWorld()->size());
   return scene;
 }

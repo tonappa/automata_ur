@@ -14,7 +14,7 @@ struct RecordedPoint {
 };
 
 struct RecordedSegment {
-  std::string label;                   // e.g. "wp 12", "posa home"
+  std::string label;                   // e.g. "wp 12", "pose home"
   int waypoint = -1;                   // waypoint reached at the end, -1 = not a waypoint
   std::vector<std::string> joint_names;
   // Camera pose at the end (x y z qx qy qz qw, planning frame), waypoints only:

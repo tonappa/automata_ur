@@ -152,7 +152,7 @@ int ScanTsp::run_plan()
     }
   }
   const int unreachable = static_cast<int>(waypoints.size() - reachable.size()) - view_blocked;
-  std::printf("Candidati: %zu su %zu waypoint raggiungibili (%d vista coperta, %d irraggiungibili) in %.1f s\n",
+  std::printf("Candidates: %zu on %zu reachable waypoints (%d view blocked, %d unreachable) in %.1f s\n",
               cands.total_candidates, reachable.size(), view_blocked, unreachable, cands.seconds);
 
   moveit::core::RobotState home_state(*current);
@@ -227,7 +227,7 @@ int ScanTsp::run_plan()
     return q;
   };
   auto label_of = [&](int id) {
-    if (id == HOME) return std::string("posa ") + home_pose_name;
+    if (id == HOME) return std::string("pose ") + home_pose_name;
     return "wp " + std::to_string(table.owner[id].first);
   };
 
@@ -253,7 +253,7 @@ int ScanTsp::run_plan()
       for (const std::string & name : recovery_names) {
         const std::vector<double> r = recovery_joints(name);
         Leg to_recovery, from_recovery = leg;
-        to_recovery.label = "posa " + name;
+        to_recovery.label = "pose " + name;
         if (plan_leg(ctx, joints_of(a), r, to_recovery) &&
             plan_leg(ctx, r, joints_of(b), from_recovery)) {
           seg.ok = true;
@@ -392,7 +392,7 @@ int ScanTsp::run_plan()
       RouteResult r = solve_route(cost, size, 0, n + 1, {}, tsp_time_limit);
       solver_status = r.status;
       if (!r.ok) {
-        std::printf("  OR-Tools non ha trovato un ordine (%s): uso l'ordine a settori.\n", r.status.c_str());
+        std::printf("  OR-Tools found no order (%s): using the order by sectors.\n", r.status.c_str());
         order = reachable;
       } else {
         for (int k : r.nodes) order.push_back(reachable[k - 1]);
@@ -435,7 +435,7 @@ int ScanTsp::run_plan()
         for (int k : r.nodes) new_order.push_back(table.owner[chain[k]].first);
         std::vector<int> new_chain;
         double new_cost = run_dp(new_order, new_chain, it);
-        std::printf("    alternanza %d: costo DP %.1f -> %.1f\n", step + 1, current_cost, new_cost);
+        std::printf("    alternation %d: DP cost %.1f -> %.1f\n", step + 1, current_cost, new_cost);
         if (new_cost >= current_cost - 1e-3) break;
         order = new_order;
         chain = new_chain;
@@ -492,7 +492,7 @@ int ScanTsp::run_plan()
       RouteResult r = solve_route(cost, size, 0, n_cand + 1, clusters, tsp_time_limit);
       solver_status = r.status;
       if (!r.ok) {
-        std::printf("  OR-Tools non ha trovato un ordine (%s): uso l'ordine a settori.\n", r.status.c_str());
+        std::printf("  OR-Tools found no order (%s): using the order by sectors.\n", r.status.c_str());
         order = reachable;
       } else {
         for (int k : r.nodes) order.push_back(table.owner[k - 1].first);
@@ -510,7 +510,7 @@ int ScanTsp::run_plan()
     tour.ids = chain;
     tour.visit_order = order;
     for (size_t k = 1; k < tour.ids.size(); ++k) tour.estimated += estimate(tour.ids[k - 1], tour.ids[k]);
-    std::printf("  giro %d: ordine %.2f s (%s), DP %.2f s (%d iterazioni)\n", round, order_s,
+    std::printf("  round %d: order %.2f s (%s), DP %.2f s (%d iterations)\n", round, order_s,
                 solver_status.c_str(), dp_s, dp_iterations);
     return tour;
   };
@@ -527,7 +527,7 @@ int ScanTsp::run_plan()
       if (seg.via_recovery && seg.ok) ++tour.recoveries;
       if (!seg.ok) {
         if (next == HOME) {
-          std::printf("  ritorno a home non pianificabile da %s\n", label_of(at).c_str());
+          std::printf("  return to home cannot be planned from %s\n", label_of(at).c_str());
           continue;
         }
         ++tour.dropped;   // nothing reaches this waypoint from here: skipped
@@ -559,7 +559,7 @@ int ScanTsp::run_plan()
     order_total_s += order_s;
     dp_total_s += dp_s;
     if (seen_tours.count(tour.ids)) {
-      std::printf("  giro %d: stessa sequenza di un giro precedente, fine del raffinamento.\n", round);
+      std::printf("  round %d: same sequence as a previous round, end of the refinement.\n", round);
       break;
     }
     seen_tours.insert(tour.ids);
@@ -580,8 +580,8 @@ int ScanTsp::run_plan()
     for (const auto & kv : planned) {
       if (!kv.second.ok) measured[kv.first] = 1000.0;   // not plannable: avoid
     }
-    std::printf("  giro %d: stima %.1f s, pianificato %.1f s (errore medio %.2f s/tratto, %d tratti lontani "
-                "dalla stima) | %d/%zu waypoint, %d tratti non pianificabili, movimento giunti %.1f rad\n",
+    std::printf("  round %d: estimated %.1f s, planned %.1f s (mean error %.2f s/segment, %d segments far "
+                "from the estimate) | %d/%zu waypoints, %d segments not plannable, joint motion %.1f rad\n",
                 round, tour.estimated, tour.measured_time,
                 planned_ids.size() > 1 ? abs_error / (planned_ids.size() - 1) : 0.0, off,
                 tour.reached, waypoints.size(), tour.unplannable, tour.joint_motion);
@@ -600,18 +600,18 @@ int ScanTsp::run_plan()
   for (const auto & kv : best.planners) {
     if (kv.first.rfind("ompl", 0) == 0) ompl_segments += kv.second;
   }
-  std::printf("\n=== Piano (ordine %s, %d giri) ===\n", order_method.c_str(), round);
-  std::printf("Tempo di pianificazione: %.1f s (candidati %.1f s, ordine %.1f s, DP %.1f s, MoveIt %.1f s)\n",
+  std::printf("\n=== Plan (order %s, %d rounds) ===\n", order_method.c_str(), round);
+  std::printf("Planning time: %.1f s (candidates %.1f s, order %.1f s, DP %.1f s, MoveIt %.1f s)\n",
               plan_total_s, cands.seconds, order_total_s, dp_total_s, moveit_seconds);
-  std::printf("Tempo della traiettoria: %.1f s (ritorno a %s incluso) | stima PTP %.1f s\n",
+  std::printf("Trajectory time: %.1f s (return to %s included) | PTP estimate %.1f s\n",
               best.measured_time, home_pose_name.c_str(), best.estimated);
-  std::printf("Movimento dei giunti: %.1f rad | waypoint %d/%zu (%d vista coperta, %d irraggiungibili, "
-              "%d saltati) | tratti non pianificabili direttamente: %d | tratti OMPL: %d\n",
+  std::printf("Joint motion: %.1f rad | waypoints %d/%zu (%d view blocked, %d unreachable, "
+              "%d skipped) | segments not plannable directly: %d | OMPL segments: %d\n",
               best.joint_motion, best.reached, waypoints.size(), view_blocked, unreachable, best.dropped,
               best.unplannable, ompl_segments);
   std::printf("Planner:");
   for (const auto & kv : best.planners) std::printf("  %s %d", kv.first.c_str(), kv.second);
-  std::printf("\nOR-Tools: %s (soluzione euristica, nessuna prova di ottimalita').\n", solver_status.c_str());
+  std::printf("\nOR-Tools: %s (heuristic solution, no proof of optimality).\n", solver_status.c_str());
 
   // --- Save ---
   ScanPlan out;
@@ -683,10 +683,10 @@ int ScanTsp::run_plan()
   if (!dir.empty()) std::filesystem::create_directories(dir, dir_error);
   std::string error;
   if (save_plan(plan_path, out, error)) {
-    std::printf("Piano salvato: %s (%zu movimenti). Eseguire con mode:=execute.\n",
+    std::printf("Plan saved: %s (%zu motions). Execute with mode:=execute.\n",
                 plan_path.c_str(), out.recording.segments.size());
   } else {
-    std::printf("Piano NON salvato: %s\n", error.c_str());
+    std::printf("Plan NOT saved: %s\n", error.c_str());
   }
   std::fflush(stdout);
   return shutdown(0);
