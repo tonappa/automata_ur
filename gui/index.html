@@ -33,20 +33,20 @@
   .b2 { width: 460px; height: 460px; background: #ffb3d9; bottom: -160px; right: -100px; }
   .b3 { width: 380px; height: 380px; background: #9ff0d2; top: 35%; left: 45%; }
 
-  header { display: flex; align-items: center; justify-content: space-between; padding: 22px 28px 6px; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 14px 28px 2px; }
   h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; margin: 0; }
   h2 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 14px; }
 
   /* Three columns of the same height */
   main {
-    flex: 1; display: grid; gap: 20px; padding: 16px 28px 28px;
+    flex: 1; display: grid; gap: 16px; padding: 12px 28px 18px;
     grid-template: "bringup      scan right" auto
                    "orchestrator scan right" 1fr / 420px minmax(0, 1fr) 420px;
   }
   .bringup { grid-area: bringup; }
   .orchestrator { grid-area: orchestrator; }
   .scan { grid-area: scan; }
-  .right { grid-area: right; display: grid; grid-template: 1fr 2fr / minmax(0, 1fr); gap: 20px; }   /* history 1/3, log 2/3 */
+  .right { grid-area: right; display: grid; grid-template: 1fr 2fr / minmax(0, 1fr); gap: 16px; }   /* history 1/3, log 2/3 */
   /* The last element of these windows takes the free height: its content scrolls, it never stretches the page */
   .scan, .history, .log { display: flex; flex-direction: column; min-width: 0; }
   #view, #history, #log { flex: 1 0 auto; height: 0; }
@@ -65,7 +65,7 @@
     border: 1px solid var(--edge);
     border-radius: 26px;
     box-shadow: 0 10px 40px rgba(31, 38, 135, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9);
-    padding: 20px;
+    padding: 18px;
   }
 
   label { display: block; font-size: 13px; color: var(--muted); margin: 14px 0 6px; }
@@ -77,21 +77,24 @@
   }
   input[type=text]:focus { border-color: var(--blue); box-shadow: 0 0 0 4px rgba(10, 132, 255, 0.18); }
 
-  .segmented { display: flex; background: rgba(118, 118, 128, 0.14); border-radius: 12px; padding: 3px; }
+  .field { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+  .field label { margin: 0; white-space: nowrap; }
+
+  .segmented { margin-top: 12px; display: flex; background: rgba(118, 118, 128, 0.14); border-radius: 12px; padding: 3px; }
   .segmented button {
     flex: 1; border: 0; background: transparent; font: inherit; font-size: 14px; font-weight: 500;
     padding: 8px; border-radius: 9px; color: var(--text); cursor: pointer; transition: all 0.2s;
   }
   .segmented button.on { background: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); }
 
-  .speed-row { display: flex; align-items: center; gap: 12px; }
-  .speed-row span { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 48px; text-align: right; }
-  input[type=range] { flex: 1; accent-color: var(--blue); }
+  .field span { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 48px; text-align: right; }
+  input[type=range] { flex: 1; min-width: 0; accent-color: var(--blue); }
   .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .hint b { white-space: nowrap; }
 
-  .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
   .btn {
-    border: 0; font: inherit; font-size: 14px; font-weight: 600; padding: 10px 18px; border-radius: 999px;
+    flex: 1 1 auto; border: 0; font: inherit; font-size: 13px; font-weight: 600; padding: 10px 9px; border-radius: 999px;
     cursor: pointer; color: #fff; background: var(--blue); transition: transform 0.1s, opacity 0.2s;
     box-shadow: 0 4px 14px rgba(10, 132, 255, 0.3);
   }
@@ -118,12 +121,10 @@
   .switch input:checked + span { background: var(--green); }
   .switch input:checked + span::before { transform: translateX(20px); }
 
-  .dones { margin-top: 14px; display: flex; flex-direction: column; gap: 6px; }
+  .dones { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
   .done { font-size: 13px; padding: 8px 12px; border-radius: 12px; background: rgba(48, 209, 88, 0.16); }
   .done.error { background: rgba(255, 69, 58, 0.16); }
   .done small { color: var(--muted); margin-right: 6px; }
-  .done.neutral { background: rgba(118, 118, 128, 0.12); }
-  .done summary { cursor: pointer; font-weight: 600; }
 
   /* One click selects the whole command */
   .command { display: block; margin-top: 6px; padding: 8px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.55);
@@ -162,7 +163,7 @@
   #history { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 12px; line-height: 1.55; margin: 0;
              min-height: 140px; overflow: auto; background: rgba(255, 255, 255, 0.35); border-radius: 16px; padding: 12px; }
 
-  .light-row { margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, 0.7); }
+  .light-row { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.7); }
   .light-row span { font-size: 15px; font-weight: 500; }
   .switch input:disabled + span { opacity: 0.4; cursor: default; }
 
@@ -177,6 +178,11 @@
   #play h3 { margin: 0 0 8px; font-size: 22px; }
   #play p { margin: 0; color: var(--muted); font-size: 14px; }
   @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(48, 209, 88, 0.5); } 100% { box-shadow: 0 0 0 22px rgba(48, 209, 88, 0); } }
+
+  #localhost { max-width: 620px; padding: 28px 32px; color: var(--text); background: rgba(255, 255, 255, 0.85); }
+  #localhost::backdrop { background: rgba(30, 30, 40, 0.18); backdrop-filter: blur(6px); }
+  #localhost h3 { margin: 0 0 8px; font-size: 22px; }
+  #localhost p { margin: 14px 0 0; font-size: 14px; }
 
   #toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(120px); transition: transform 0.3s;
            padding: 12px 20px; border-radius: 16px; font-size: 14px; font-weight: 500; max-width: 90vw; }
@@ -197,14 +203,13 @@
     <label for="plan">Sequence (in recordings/)</label>
     <input type="text" id="plan" placeholder="scan_tsp_real_bn_1.yaml" spellcheck="false">
 
-    <label>Mode</label>
     <div class="segmented">
       <button id="mode-execute" class="on" onclick="setMode('execute')">Execute</button>
       <button id="mode-plan" onclick="setMode('plan')">Plan</button>
     </div>
 
-    <label for="speed">Speed</label>
-    <div class="speed-row">
+    <div class="field">
+      <label for="speed">Speed</label>
       <input type="range" id="speed" min="5" max="100" step="5" value="40">
       <span id="speed-value">40%</span>
     </div>
@@ -228,28 +233,20 @@
   <section class="glass orchestrator">
     <div class="row">
       <h2 style="margin:0">Simulated orchestrator</h2>
-      <label class="switch"><input type="checkbox" id="orch" onchange="post('/api/orchestrator', {on: this.checked})"><span></span></label>
+      <label class="switch"><input type="checkbox" id="orch" onchange="setOrchestrator(this.checked)"><span></span></label>
     </div>
-    <div class="hint">Starts the test MQTT broker (~/mqtt_client_tutorial). The camera app is started separately, in a terminal of this PC (without the camera: <b>--device sim</b>):</div>
+    <div class="hint">Starts the test MQTT broker. Then start the camera app in a terminal of this PC, outside the container (without the camera: <b>--device sim</b>):</div>
     <code class="command">cd ~/mqtt_client_tutorial &amp;&amp; ~/venvs/vimbax/bin/python applications/VimbaX/vimbax_mqtt_app.py --device real</code>
-    <div class="dones">
-      <details class="done neutral" id="broker">
-        <summary id="broker-text"></summary>
-        <div class="hint">1. Stop the bring-up and set <b>host: localhost</b> in this file:</div>
-        <code class="command">~/ur/src/automata_robot/ur_automata_bringup/config/mqtt_bridge.yaml</code>
-        <div class="hint">2. Build in a terminal of the container, then press Start:</div>
-        <code class="command">cd /home/ros/ur &amp;&amp; colcon build --packages-select ur_automata_bringup</code>
-        <div class="hint">For the real orchestrator do the same with the address of the broker of the cell.</div>
-      </details>
-    </div>
 
-    <label for="artefact" style="margin-top:16px">Artefact name</label>
-    <input type="text" id="artefact" placeholder="object_001" spellcheck="false">
+    <div class="field">
+      <label for="artefact">Artefact name</label>
+      <input type="text" id="artefact" placeholder="object_001" spellcheck="false">
+    </div>
 
     <div class="buttons">
       <button class="btn mqtt" onclick="mqtt('scan_start')">Start photogrammetry</button>
       <button class="btn mqtt" onclick="mqtt('hsi_start')">Start HSI</button>
-      <button class="btn ghost mqtt" onclick="mqtt('hsi_complete')">HSI measure_complete</button>
+      <button class="btn ghost mqtt" onclick="mqtt('hsi_complete')" title="Sends measure_complete as the HSI subsystem">HSI complete</button>
     </div>
     <div class="dones"><div class="done" id="robot-state"></div></div>
   </section>
@@ -298,12 +295,25 @@
   </div>
 </div>
 
+<dialog id="localhost" class="glass">
+  <h3>Set localhost first</h3>
+  <p>The robot now uses the broker <b class="robot-broker"></b>: it does not hear the simulated orchestrator.</p>
+  <p>1. Press <b>Stop</b>, then in a terminal of this PC:</p>
+  <code class="command">sed -i 's/host: [^ ]*/host: localhost/' ~/ur/src/automata_robot/ur_automata_bringup/config/mqtt_bridge.yaml</code>
+  <p>2. In a terminal of the container:</p>
+  <code class="command">cd /home/ros/ur &amp;&amp; colcon build --packages-select ur_automata_bringup</code>
+  <p>3. Press <b>Start</b> again.</p>
+  <p>To go back to the real orchestrator do the same with <b class="robot-broker"></b> in place of localhost.</p>
+  <form method="dialog" class="buttons"><button class="btn">OK</button></form>
+</dialog>
+
 <div id="toast" class="glass"></div>
 
 <script>
   let mode = "execute";
   let lastLogKey = "";
   let lastHistory = null;
+  let robotBroker = "";   // broker.host read by the bring-up
 
   // Remember the fields between reloads (per browser only).
   function remember(id) {
@@ -359,6 +369,14 @@
   function doReset() {
     if (!confirm("Reset: stops everything, restarts the bring-up in Execute and moves the robot to home. Continue?")) return;
     post("/api/reset", { plan: document.getElementById("plan").value, speed: speed.value / 100 });
+  }
+
+  // Reminder: with another broker the robot never receives the events of this page.
+  function setOrchestrator(on) {
+    post("/api/orchestrator", { on: on });
+    if (!on || robotBroker === "localhost") return;
+    document.querySelectorAll(".robot-broker").forEach(b => b.textContent = robotBroker || "unknown");
+    document.getElementById("localhost").showModal();
   }
 
   function mqtt(action) {
@@ -426,9 +444,7 @@
       box.scrollTop = box.scrollHeight;   // the last rows are the newest
     }
 
-    const local = s.robot_broker === "localhost" || s.robot_broker === "127.0.0.1";
-    document.getElementById("broker-text").textContent = "Robot broker: " + (s.robot_broker || "unknown") + (local ? "" : " → set localhost");
-    document.getElementById("broker").className = "done" + (local ? "" : s.orchestrator ? " error" : " neutral");
+    robotBroker = s.robot_broker;
 
     const robotState = document.getElementById("robot-state");
     robotState.textContent = "Robot state: " + (s.robot_state || "no message (not ready)");

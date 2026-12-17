@@ -27,14 +27,18 @@
 
 static std::atomic<bool> g_scan_running{false};    // a scan is being executed
 static std::atomic<bool> g_photo_done{false};      // the camera finished the photo we wait for
+static std::atomic<bool> g_camera_ready{false};    // last camera state received is "ready"
 static std::mutex g_start_mutex;
 static std::string g_start_object;                 // object name from start_topic, "" = none
 static std::mutex g_photo_mutex;
 static std::string g_photo_object;                 // photo we wait for: object name ...
 static int g_photo_waypoint = 0;                   // ... and waypoint number, 0 = none
 
-// Camera state (JSON) on status_topic: sets g_photo_done on "measure_complete"
-// for the object and waypoint we wait for.
+static const double CAMERA_READY_TIMEOUT_S = 5.0;  // the camera sends its state every 2 s
+static const double PHOTO_RETRY_S = 10.0;          // no answer for longer: the photo is asked again
+
+// Camera state (JSON) on status_topic: sets g_camera_ready, and g_photo_done on
+// "measure_complete" for the object and waypoint we wait for.
 static void on_camera_status(const std_msgs::msg::String::SharedPtr msg)
 {
   nlohmann::json status = nlohmann::json::parse(msg->data, nullptr, false);   // false: no exceptions
@@ -44,7 +48,9 @@ static void on_camera_status(const std_msgs::msg::String::SharedPtr msg)
     return;
   }
   if (!status.contains("state") || !status["state"].is_string()) return;
-  if (status["state"].get<std::string>() != "measure_complete") return;
+  const std::string state = status["state"].get<std::string>();
+  g_camera_ready = (state == "ready");
+  if (state != "measure_complete") return;
   if (!status.contains("object") || !status["object"].is_string()) return;
   if (!status.contains("waypoint") || !status["waypoint"].is_number_integer()) return;
 
@@ -52,6 +58,16 @@ static void on_camera_status(const std_msgs::msg::String::SharedPtr msg)
   if (g_photo_waypoint > 0 && status["object"].get<std::string>() == g_photo_object &&
       status["waypoint"].get<int>() == g_photo_waypoint) {
     g_photo_done = true;
+  }
+}
+
+// The camera ignores the requests while it is not ready (e.g. it is saving the last photo).
+static void wait_camera_ready()
+{
+  const auto wait_t0 = std::chrono::steady_clock::now();
+  while (rclcpp::ok() && !g_camera_ready.load() && !g_photo_done.load() &&
+         seconds_since(wait_t0) < CAMERA_READY_TIMEOUT_S) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
   }
 }
 
@@ -431,6 +447,8 @@ int ScanTsp::run_execute()
                       object_name.c_str(), c[0], c[1], c[2], c[3], c[4], c[5], c[6], n);
         std_msgs::msg::String msg;
         msg.data = text;
+        const auto wait_t0 = std::chrono::steady_clock::now();
+        if (wait_for_next) wait_camera_ready();
         capture_pub->publish(msg);
         std::printf("        -> %s (photo %d/%zu)\n", text, waypoints_done, visited.size());
         std::fflush(stdout);
@@ -438,8 +456,21 @@ int ScanTsp::run_execute()
         if (wait_for_next) {
           std::printf("        waiting for measure_complete on %s ...\n", status_topic.c_str());
           std::fflush(stdout);
-          const auto wait_t0 = std::chrono::steady_clock::now();
+          auto request_t0 = std::chrono::steady_clock::now();
+          bool warned = false;
           while (!g_photo_done.load() && rclcpp::ok()) {
+            if (seconds_since(request_t0) > PHOTO_RETRY_S) {
+              if (!warned) {
+                std::printf("Camera NOT answering (photo %d/%zu, waypoint_%d): asking again every %.0f s. "
+                            "Check the camera app and restart it if needed.\n",
+                            waypoints_done, visited.size(), n, PHOTO_RETRY_S);
+                std::fflush(stdout);
+                warned = true;
+              }
+              wait_camera_ready();
+              if (!g_photo_done.load()) capture_pub->publish(msg);
+              request_t0 = std::chrono::steady_clock::now();
+            }
             std::this_thread::sleep_for(std::chrono::milliseconds(20));
           }
           const double waited = seconds_since(wait_t0);
