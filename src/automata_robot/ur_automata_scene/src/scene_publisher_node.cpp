@@ -140,16 +140,24 @@ public:
       opt.ring_enabled ? "ON" : "off", opt.ring_inner_diameter, opt.ring_outer_diameter,
       opt.ring_height);
 
-    auto future = client_->async_send_request(request);
-    rclcpp::FutureReturnCode wait_result =
-        rclcpp::spin_until_future_complete(get_node_base_interface(), future);
-
-    if (wait_result != rclcpp::FutureReturnCode::SUCCESS) {
-      RCLCPP_ERROR(get_logger(), "Call to /apply_planning_scene failed.");
-      return false;
+    // At startup the answer can get lost: the same scene is sent again.
+    std::shared_ptr<moveit_msgs::srv::ApplyPlanningScene::Response> response;
+    while (!response) {
+      auto future = client_->async_send_request(request);
+      rclcpp::FutureReturnCode wait_result =
+          rclcpp::spin_until_future_complete(get_node_base_interface(), future, std::chrono::seconds(5));
+      if (wait_result == rclcpp::FutureReturnCode::SUCCESS) {
+        response = future.get();
+      } else if (wait_result == rclcpp::FutureReturnCode::TIMEOUT) {
+        RCLCPP_WARN(get_logger(), "No answer from /apply_planning_scene in 5 s: sending the scene again.");
+        client_->remove_pending_request(future);
+      } else {
+        RCLCPP_ERROR(get_logger(), "Call to /apply_planning_scene failed.");
+        return false;
+      }
     }
 
-    if (!future.get()->success) {
+    if (!response->success) {
       RCLCPP_ERROR(get_logger(), "/apply_planning_scene returned success=false.");
       return false;
     }

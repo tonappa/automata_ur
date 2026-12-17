@@ -12,6 +12,8 @@ import sys
 import time
 
 import rclpy
+from controller_manager_msgs.msg import ControllerManagerActivity, NamedLifecycleState
+from lifecycle_msgs.msg import State
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
@@ -55,6 +57,11 @@ def in_home(positions, home, tolerance):
     return True
 
 
+def is_active(controllers, name):
+    """controllers: list of NamedLifecycleState."""
+    return any(c.name == name and c.state.id == State.PRIMARY_STATE_ACTIVE for c in controllers)
+
+
 def log(text):
     print(text, flush=True)
 
@@ -72,6 +79,9 @@ class OrchestratorInterface(Node):
         status_topic = self.declare_parameter("status_topic", "/orchestrator/status").value
         program_topic = self.declare_parameter(
             "program_topic", "/io_and_status_controller/robot_program_running").value
+        # The controller used by MoveIt (moveit_controllers.yaml).
+        self.controller = self.declare_parameter(
+            "motion_controller", "passthrough_trajectory_controller").value
         scan_enabled = self.declare_parameter("scan_enabled", True).value
         scan_start = self.declare_parameter("scan_start_topic", "/scan3d/start").value
         scan_done = self.declare_parameter("scan_done_topic", "/scan3d/done").value
@@ -83,6 +93,7 @@ class OrchestratorInterface(Node):
         self.positions = {}           # joint name -> rad
         self.joints_time = 0.0        # time.monotonic() of the last /joint_states
         self.program_running = False  # External Control running on the robot
+        self.controller_active = None   # None = not known yet
         self.last_logged = None
 
         # Only the tasks started by this bring-up: event -> publisher of its start topic.
@@ -100,6 +111,8 @@ class OrchestratorInterface(Node):
         # The driver publishes this topic latched.
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.create_subscription(Bool, program_topic, self.on_program, latched)
+        self.create_subscription(
+            ControllerManagerActivity, "/controller_manager/activity", self.on_controllers, latched)
         self.create_timer(period, self.publish_status)
 
         log("Orchestrator: events on %s, state of '%s' on %s every %.1f s"
@@ -112,6 +125,9 @@ class OrchestratorInterface(Node):
     def on_program(self, msg):
         self.program_running = msg.data
 
+    def on_controllers(self, msg):
+        self.controller_active = is_active(msg.controllers, self.controller)
+
     def not_ready_reason(self):
         """Empty when the robot can start a task right now."""
         for event, pub in self.start_pubs.items():
@@ -119,6 +135,8 @@ class OrchestratorInterface(Node):
                 return "the node of %s is not waiting" % event
         if not self.program_running:
             return "External Control not running (Play)"
+        if self.controller_active is False:
+            return "%s not active: stop the program on the robot, restart the bring-up, then Play" % self.controller
         if time.monotonic() - self.joints_time > JOINTS_TIMEOUT_S:
             return "/joint_states missing"
         if not in_home(self.positions, self.home, self.home_tolerance):
@@ -182,6 +200,11 @@ def self_check():
     assert in_home({"a": 1.01, "b": -2.0, "c": 5.0}, home, 0.02)
     assert not in_home({"a": 1.03, "b": -2.0}, home, 0.02)
     assert not in_home({"a": 1.0}, home, 0.02)
+    controllers = [NamedLifecycleState(name="a", state=State(id=State.PRIMARY_STATE_ACTIVE)),
+                   NamedLifecycleState(name="b", state=State(id=State.PRIMARY_STATE_INACTIVE))]
+    assert is_active(controllers, "a")
+    assert not is_active(controllers, "b")
+    assert not is_active(controllers, "c")
     print("self-check ok")
 
 
